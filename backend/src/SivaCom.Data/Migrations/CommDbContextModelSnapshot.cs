@@ -173,6 +173,11 @@ namespace SivaCom.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("parameter_count");
 
+                    b.Property<string>("ParameterNames")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("parameter_names");
+
                     b.Property<string>("Purpose")
                         .IsRequired()
                         .HasMaxLength(24)

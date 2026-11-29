@@ -488,4 +488,5 @@ public sealed class OtpService(
 }
 
 /// <summary>What is encrypted into <see cref="Message.PayloadEncrypted"/>.</summary>
-public sealed record MessagePayload(IReadOnlyList<string> Parameters);
+/// <param name="Names">Set for a template approved with named parameters, one per value.</param>
+public sealed record MessagePayload(IReadOnlyList<string> Parameters, IReadOnlyList<string>? Names = null);

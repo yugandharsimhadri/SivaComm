@@ -162,6 +162,31 @@ kills an unspent grant. `200 CANCELLED`.
 Idempotent on `clientReference`. Parameter count must match the
 application's welcome template. `202 QUEUED` with `messageId`.
 
+### `POST /api/v1/messages/reminders` — a batch of reminders
+
+```json
+{ "items": [
+  { "clientReference": "reminder-…", "phone": "…", "parameters": ["Ravi Kumar", "appointment with Dr. Rao at Sunrise Clinic", "Mon, 30 Nov 2026 at 10:30 AM"] }
+] }
+```
+
+1–100 items, counted **once** against the per-minute limit. Each item is
+judged on its own and is idempotent on its `clientReference`, exactly like a
+welcome: a batch retried after a lost response sends nothing twice. Values go
+in the order of the reminder template's `ParameterNames`; SivaCom sends
+them to WhatsApp with those names.
+
+`202 QUEUED` when the batch was accepted, with `results` — one entry per
+item, in order:
+
+```json
+{ "clientReference": "reminder-…", "success": true, "status": "QUEUED", "messageId": "…" }
+{ "clientReference": "reminder-…", "success": false, "status": "INVALID_REQUEST", "message": "phone is not a number with a usable country code." }
+```
+
+`400 INVALID_REQUEST` for the whole batch only when it is empty, over 100,
+repeats a `clientReference`, or the application has no reminder template.
+
 ### `GET /api/v1/messages/{messageId}`
 
 The delivery status of one of **your** messages (another application's id is

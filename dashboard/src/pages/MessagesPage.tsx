@@ -55,6 +55,7 @@ export function MessagesPage() {
             <option value="">All</option>
             <option value="PasswordResetOtp">Password-reset OTP</option>
             <option value="Welcome">Welcome</option>
+            <option value="Reminder">Reminder</option>
           </select>
         </label>
       </div>
@@ -75,7 +76,7 @@ export function MessagesPage() {
                 <tr key={m.id}>
                   <td>{when(m.createdAt)}</td>
                   <td>{m.application}</td>
-                  <td>{m.purpose === 'Welcome' ? 'Welcome' : 'OTP'}</td>
+                  <td>{m.purpose === 'PasswordResetOtp' ? 'OTP' : m.purpose}</td>
                   <td><code>{m.recipient}</code></td>
                   <td><span className={`badge ${m.status.toLowerCase()}`}>{m.status}</span></td>
                   <td>{m.challengeStatus ?? '—'}</td>

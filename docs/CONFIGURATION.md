@@ -67,6 +67,17 @@ words, numbered placeholders. HMS's:
 | Body | `Welcome to Sivayaan HMS, {{1}}. Your admin username is {{2}} — sign in with the password you chose. Password reset codes will come to this number.` |
 | Sample values | `{{1}}` Sunrise Clinic, `{{2}}` drsri@sunrise |
 
+**c) A reminder template per application** — category **Utility**, named
+placeholders. HMS's:
+
+| Field | Value |
+|---|---|
+| Category | **Utility** |
+| Name | `reminder` |
+| Language | English (`en`) |
+| Body | `Hello {{name}}, This is regarding your {{msg1}} for {{msg2}} Thank you, Sivayaan Technologies.` |
+| Sample values | `{{name}}` Ravi Kumar, `{{msg1}}` appointment with Dr. Rao at Sunrise Clinic, `{{msg2}}` Mon, 30 Nov 2026 at 10:30 AM |
+
 The language code you register in SivaCom must match the approved one
 exactly — `en` and `en_US` are different templates to Meta.
 
@@ -178,7 +189,8 @@ application. Applied at every start; the database follows the file.
     ],
     "Templates": {
       "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
-      "Welcome":          { "Name": "hms_welcome",  "Language": "en", "Parameters": 2 }
+      "Welcome":          { "Name": "hms_welcome",  "Language": "en", "Parameters": 2 },
+      "Reminder":         { "Name": "reminder",     "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] }
     }
   }
 ]
@@ -190,6 +202,7 @@ application. Applied at every start; the database follows the file.
 | `Keys[].KeyId` / `Secret` | the **same** pair goes into the application's config file; secret ≥ 32 characters (generate as above) |
 | `Templates.PasswordResetOtp` | the Authentication template; always 1 parameter (the code) |
 | `Templates.Welcome.Parameters` | how many `{{n}}` the approved Utility template has; a welcome request with a different count is refused straight away rather than failing at Meta minutes later |
+| `Templates.Reminder` | the appointment-reminder Utility template. `ParameterNames` for a template approved with named placeholders (`{{name}}`), in the order the application sends the values; WhatsApp refuses a named template sent without them. For numbered placeholders (`{{1}}`), give `Parameters` instead. Leave the block out and reminder requests are refused |
 
 Repeat for each application (Swarnakshi, TransTrack) with its own `Code`,
 its own key and its own welcome template; they can share the OTP template.

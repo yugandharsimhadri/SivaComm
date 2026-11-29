@@ -14,7 +14,8 @@ public sealed record AppSummary(
     int ChallengesVerified,
     int VerificationFailures,
     int ResetsCompleted,
-    int DeliveryFailures);
+    int DeliveryFailures,
+    int ReminderMessages);
 
 public sealed record Summary(
     DateTime From,
@@ -94,7 +95,8 @@ public sealed class DashboardService(IDbContextFactory<CommDbContext> factory)
                 verified.GetValueOrDefault(a.Id),
                 failures.GetValueOrDefault(a.Id),
                 completed.GetValueOrDefault(a.Id),
-                mine.Where(m => m.Status == MessageStatus.Failed).Sum(m => m.Count));
+                mine.Where(m => m.Status == MessageStatus.Failed).Sum(m => m.Count),
+                mine.Where(m => m.Purpose == MessagePurpose.Reminder).Sum(m => m.Count));
         }).ToList();
 
         var queued = db.Messages.AsNoTracking().Where(m => m.Status == MessageStatus.Queued);

@@ -72,6 +72,7 @@ export interface AppSummary {
   verificationFailures: number;
   resetsCompleted: number;
   deliveryFailures: number;
+  reminderMessages: number;
 }
 
 export interface Summary {
@@ -89,7 +90,7 @@ export interface Summary {
 export interface MessageRow {
   id: string;
   application: string;
-  purpose: 'PasswordResetOtp' | 'Welcome';
+  purpose: 'PasswordResetOtp' | 'Welcome' | 'Reminder';
   status: string;
   recipient: string;
   template: string;
@@ -125,10 +126,11 @@ export interface KeyView {
 }
 
 export interface TemplateView {
-  purpose: 'PasswordResetOtp' | 'Welcome';
+  purpose: 'PasswordResetOtp' | 'Welcome' | 'Reminder';
   templateName: string;
   languageCode: string;
   parameterCount: number;
+  parameterNames?: string[] | null;
 }
 
 export interface ApplicationView {

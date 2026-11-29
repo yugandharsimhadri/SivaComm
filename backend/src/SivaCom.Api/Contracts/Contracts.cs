@@ -22,6 +22,13 @@ public sealed record ConsumeGrantRequest(string Grant, string ResetReference);
 
 public sealed record WelcomeRequest(string ClientReference, string Phone, IReadOnlyList<string> Parameters);
 
+public sealed record ReminderItem(string ClientReference, string Phone, IReadOnlyList<string> Parameters);
+
+public sealed record RemindersRequest(IReadOnlyList<ReminderItem> Items);
+
+/// <summary>One reminder of a batch: QUEUED, or why that one was refused.</summary>
+public sealed record BatchItemResponse(string ClientReference, bool Success, string Status, Guid? MessageId, string? Message);
+
 // ── The one response shape for every application endpoint ──────────────────
 
 public sealed class ApiResponse
@@ -42,6 +49,9 @@ public sealed class ApiResponse
     public DateTime? ResendAvailableAtUtc { get; init; }
     public int? RetryAfterSeconds { get; init; }
     public bool? Replayed { get; init; }
+
+    /// <summary>Only on a batch: one entry per item, in the order sent.</summary>
+    public IReadOnlyList<BatchItemResponse>? Results { get; init; }
     public string CorrelationId { get; init; } = "";
 }
 

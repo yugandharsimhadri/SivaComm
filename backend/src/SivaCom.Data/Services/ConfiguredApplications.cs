@@ -18,7 +18,8 @@ namespace SivaCom.Data.Services;
 ///     "Keys": [ { "KeyId": "hms-2026-10", "Secret": "..." } ],
 ///     "Templates": {
 ///       "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
-///       "Welcome":          { "Name": "hms_welcome", "Language": "en", "Parameters": 2 }
+///       "Welcome":          { "Name": "hms_welcome", "Language": "en", "Parameters": 2 },
+///       "Reminder":         { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] }
 ///     }
 ///   }
 /// ]
@@ -54,6 +55,7 @@ public sealed class ConfiguredTemplates
 {
     public ConfiguredTemplate? PasswordResetOtp { get; set; }
     public ConfiguredTemplate? Welcome { get; set; }
+    public ConfiguredTemplate? Reminder { get; set; }
 }
 
 public sealed class ConfiguredTemplate
@@ -66,6 +68,15 @@ public sealed class ConfiguredTemplate
 
     /// <summary>Body placeholders. Ignored for PasswordResetOtp, which always has one (the code).</summary>
     public int Parameters { get; set; }
+
+    /// <summary>
+    /// For a template approved with named parameters (<c>{{name}}</c>), the
+    /// names in the order the application sends the values. Parameters may
+    /// then be left out; if given it must equal the number of names.
+    /// </summary>
+    public List<string>? ParameterNames { get; set; }
+
+    public int Count => ParameterNames is { Count: > 0 } n ? n.Count : Parameters;
 }
 
 /// <summary>
@@ -81,6 +92,7 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
 {
     private static readonly Regex CodePattern = new("^[a-z0-9][a-z0-9-]{1,39}$", RegexOptions.Compiled);
     private static readonly Regex KeyIdPattern = new("^[A-Za-z0-9._-]{1,40}$", RegexOptions.Compiled);
+    public static readonly Regex ParameterNamePattern = new("^[a-z][a-z0-9_]{0,39}$", RegexOptions.Compiled);
 
     /// <summary>
     /// Every mistake in the section, worded for the person editing the file.
@@ -113,6 +125,7 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
 
             Check(a.Templates.PasswordResetOtp, $"{where} Templates.PasswordResetOtp", 1, 1);
             Check(a.Templates.Welcome, $"{where} Templates.Welcome", 0, 10);
+            Check(a.Templates.Reminder, $"{where} Templates.Reminder", 1, 10);
         }
 
         return errors;
@@ -122,7 +135,17 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
             if (t is null) return;
             if (string.IsNullOrWhiteSpace(t.Name)) errors.Add($"{where}: Name is required.");
             if (string.IsNullOrWhiteSpace(t.Language)) errors.Add($"{where}: Language is required.");
-            if (min != max && t.Parameters is var p && (p < min || p > max)) errors.Add($"{where}: Parameters must be {min}–{max}.");
+            if (min != max && t.Count is var p && (p < min || p > max)) errors.Add($"{where}: Parameters must be {min}–{max}.");
+
+            if (t.ParameterNames is { Count: > 0 } names)
+            {
+                if (min == max) errors.Add($"{where}: ParameterNames is not used for this template.");
+                if (t.Parameters != 0 && t.Parameters != names.Count)
+                    errors.Add($"{where}: Parameters is {t.Parameters} but {names.Count} ParameterNames are listed.");
+                foreach (var n in names.Where(n => !ParameterNamePattern.IsMatch(n ?? "")))
+                    errors.Add($"{where}: parameter name '{n}' must be lower-case letters, digits or _, as in the approved template.");
+                if (names.Distinct().Count() != names.Count) errors.Add($"{where}: a parameter name is listed twice.");
+            }
         }
     }
 
@@ -181,9 +204,11 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
 
             SetTemplate(db, app, MessagePurpose.PasswordResetOtp, c.Templates.PasswordResetOtp, fixedParameters: 1);
             SetTemplate(db, app, MessagePurpose.Welcome, c.Templates.Welcome, fixedParameters: null);
+            SetTemplate(db, app, MessagePurpose.Reminder, c.Templates.Reminder, fixedParameters: null);
 
             summary.Add($"{c.Code}: {(c.Enabled ? "enabled" : "disabled")}, {c.Keys.Count(k => !k.Revoked)} live key(s), " +
-                        $"OTP template {c.Templates.PasswordResetOtp?.Name ?? "(none)"}, welcome template {c.Templates.Welcome?.Name ?? "(none)"}");
+                        $"OTP template {c.Templates.PasswordResetOtp?.Name ?? "(none)"}, welcome template {c.Templates.Welcome?.Name ?? "(none)"}, " +
+                        $"reminder template {c.Templates.Reminder?.Name ?? "(none)"}");
         }
 
         await db.SaveChangesAsync(ct);
@@ -209,6 +234,7 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
 
         row.TemplateName = t.Name.Trim();
         row.LanguageCode = t.Language.Trim();
-        row.ParameterCount = fixedParameters ?? t.Parameters;
+        row.ParameterCount = fixedParameters ?? t.Count;
+        row.ParameterNames = fixedParameters is null && t.ParameterNames is { Count: > 0 } names ? string.Join(',', names) : null;
     }
 }

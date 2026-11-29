@@ -49,6 +49,16 @@ public sealed class WhatsAppCloudProvider(
     public string Name => "whatsapp-cloud";
     public MessageChannel Channel => MessageChannel.WhatsApp;
 
+    /// <summary>
+    /// Positional ({{1}}, {{2}}) unless the template was approved with named
+    /// parameters ({{name}}): Meta then wants each value with its name, and
+    /// rejects the message without them.
+    /// </summary>
+    public static object[] BodyParameters(ProviderMessage message) =>
+        message.ParameterNames is { } names && names.Count == message.Parameters.Count
+            ? message.Parameters.Select((p, i) => (object)new { type = "text", parameter_name = names[i], text = p }).ToArray()
+            : message.Parameters.Select(p => (object)new { type = "text", text = p }).ToArray();
+
     public async Task<ProviderResult> SendAsync(ProviderMessage message, CancellationToken ct)
     {
         var components = new List<object>
@@ -56,7 +66,7 @@ public sealed class WhatsAppCloudProvider(
             new
             {
                 type = "body",
-                parameters = message.Parameters.Select(p => new { type = "text", text = p }).ToArray(),
+                parameters = BodyParameters(message),
             },
         };
 

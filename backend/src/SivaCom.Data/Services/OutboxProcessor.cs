@@ -105,7 +105,7 @@ public sealed class OutboxProcessor(
             var to = crypto.Decrypt(message.RecipientEncrypted ?? throw new CryptographicException("no recipient"));
             var payload = JsonSerializer.Deserialize<MessagePayload>(
                 crypto.Decrypt(message.PayloadEncrypted ?? throw new CryptographicException("no payload")))!;
-            outbound = new ProviderMessage(message.Id, message.Purpose, to, message.TemplateName, message.LanguageCode, payload.Parameters);
+            outbound = new ProviderMessage(message.Id, message.Purpose, to, message.TemplateName, message.LanguageCode, payload.Parameters, payload.Names);
         }
         catch (Exception ex) when (ex is CryptographicException or JsonException)
         {

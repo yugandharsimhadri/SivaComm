@@ -49,6 +49,9 @@ public enum MessagePurpose
 {
     PasswordResetOtp,
     Welcome,
+
+    /// <summary>An appointment or follow-up reminder, sent by the application in batches.</summary>
+    Reminder,
 }
 
 /// <summary>
@@ -70,6 +73,17 @@ public class ApplicationTemplate
     /// request with a different count is refused up front rather than failing
     /// at Meta minutes later.</summary>
     public int ParameterCount { get; set; }
+
+    /// <summary>
+    /// Comma-separated names for a template approved with <b>named</b>
+    /// parameters (<c>{{name}}</c> rather than <c>{{1}}</c>), in the order the
+    /// application sends the values. Meta refuses a named template whose
+    /// values arrive without their names. Null for a positional template.
+    /// </summary>
+    public string? ParameterNames { get; set; }
+
+    public IReadOnlyList<string>? Names() =>
+        string.IsNullOrWhiteSpace(ParameterNames) ? null : ParameterNames.Split(',');
 }
 
 public enum ChallengeStatus

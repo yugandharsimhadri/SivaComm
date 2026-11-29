@@ -147,6 +147,13 @@ public sealed class AdminController(DashboardService dashboard, ApplicationServi
         if (string.IsNullOrWhiteSpace(template.TemplateName) || string.IsNullOrWhiteSpace(template.LanguageCode))
             return BadRequest(new { message = "Template name and language are required." });
         if (template.ParameterCount is < 0 or > 10) return BadRequest(new { message = "Parameter count must be 0–10." });
+        if (template.ParameterNames is { Count: > 0 } names)
+        {
+            if (names.Count > 10) return BadRequest(new { message = "At most 10 parameter names." });
+            if (names.Any(n => !ConfiguredApplicationsSync.ParameterNamePattern.IsMatch((n ?? "").Trim())))
+                return BadRequest(new { message = "Parameter names are lower-case letters, digits or _, exactly as in the approved template." });
+            if (names.Select(n => n.Trim()).Distinct().Count() != names.Count) return BadRequest(new { message = "A parameter name is listed twice." });
+        }
 
         return await applications.SetTemplateAsync(id, template, ct) ? NoContent() : NotFound();
     }

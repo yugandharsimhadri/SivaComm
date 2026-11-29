@@ -40,9 +40,10 @@ export function OverviewPage() {
       failures: t.failures + a.verificationFailures,
       resets: t.resets + a.resetsCompleted,
       welcome: t.welcome + a.welcomeMessages,
+      reminders: t.reminders + (a.reminderMessages ?? 0),
       deliveryFailures: t.deliveryFailures + a.deliveryFailures,
     }),
-    { messages: 0, created: 0, verified: 0, failures: 0, resets: 0, welcome: 0, deliveryFailures: 0 },
+    { messages: 0, created: 0, verified: 0, failures: 0, resets: 0, welcome: 0, reminders: 0, deliveryFailures: 0 },
   );
 
   const workerStale = summary?.workerHeartbeatAt
@@ -74,6 +75,7 @@ export function OverviewPage() {
             <Tile label="Verification failures" value={totals.failures} tone={totals.failures ? 'warn' : undefined} />
             <Tile label="Resets completed" value={totals.resets} hint="as reported by source apps" />
             <Tile label="Welcome messages" value={totals.welcome} />
+            <Tile label="Reminders" value={totals.reminders} />
             <Tile label="Delivery failures" value={totals.deliveryFailures} tone={totals.deliveryFailures ? 'bad' : undefined} />
             <Tile label="Queue backlog" value={summary.queueBacklog} tone={summary.queueBacklog > 20 ? 'warn' : undefined}
               hint={summary.oldestQueuedAt ? `oldest ${when(summary.oldestQueuedAt)}` : 'empty'} />
@@ -98,7 +100,7 @@ export function OverviewPage() {
                 <thead>
                   <tr>
                     <th>Application</th><th>Messages</th><th>Queued</th><th>Submitted</th><th>Sent</th><th>Delivered</th>
-                    <th>Read</th><th>Failed</th><th>OTPs</th><th>Verified</th><th>Failed checks</th><th>Resets done</th><th>Welcome</th>
+                    <th>Read</th><th>Failed</th><th>OTPs</th><th>Verified</th><th>Failed checks</th><th>Resets done</th><th>Welcome</th><th>Reminders</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -112,9 +114,10 @@ export function OverviewPage() {
                       <td>{a.verificationFailures}</td>
                       <td>{a.resetsCompleted}</td>
                       <td>{a.welcomeMessages}</td>
+                      <td>{a.reminderMessages ?? 0}</td>
                     </tr>
                   ))}
-                  {summary.applications.length === 0 && <tr><td colSpan={13} className="muted">No applications registered yet.</td></tr>}
+                  {summary.applications.length === 0 && <tr><td colSpan={14} className="muted">No applications registered yet.</td></tr>}
                 </tbody>
               </table>
             </div>

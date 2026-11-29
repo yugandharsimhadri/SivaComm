@@ -55,6 +55,7 @@ public class CommDbContext(DbContextOptions<CommDbContext> options) : DbContext(
         {
             e.Property(x => x.TemplateName).HasMaxLength(512);
             e.Property(x => x.LanguageCode).HasMaxLength(16);
+            e.Property(x => x.ParameterNames).HasMaxLength(400);
             e.HasIndex(x => new { x.ApplicationId, x.Purpose }).IsUnique();
             e.HasOne(x => x.Application).WithMany(a => a.Templates).HasForeignKey(x => x.ApplicationId);
             e.ToTable(t => t.HasCheckConstraint("ck_application_templates_params", "parameter_count BETWEEN 0 AND 10"));

@@ -11,7 +11,7 @@ public sealed record ApplicationView(
 
 public sealed record KeyView(string KeyId, DateTime CreatedAt, DateTime? RevokedAt, DateTime? LastUsedAt);
 
-public sealed record TemplateView(MessagePurpose Purpose, string TemplateName, string LanguageCode, int ParameterCount);
+public sealed record TemplateView(MessagePurpose Purpose, string TemplateName, string LanguageCode, int ParameterCount, IReadOnlyList<string>? ParameterNames = null);
 
 /// <summary>Registering applications and managing their signing keys. Admin-only.</summary>
 public sealed class ApplicationService(IDbContextFactory<CommDbContext> factory, Crypto crypto, TimeProvider time)
@@ -29,7 +29,7 @@ public sealed class ApplicationService(IDbContextFactory<CommDbContext> factory,
         return apps.Select(a => new ApplicationView(
             a.Id, a.Code, a.Name, a.IsActive, a.CreatedAt,
             a.Keys.OrderByDescending(k => k.CreatedAt).Select(k => new KeyView(k.KeyId, k.CreatedAt, k.RevokedAt, k.LastUsedAt)).ToList(),
-            a.Templates.OrderBy(t => t.Purpose).Select(t => new TemplateView(t.Purpose, t.TemplateName, t.LanguageCode, t.ParameterCount)).ToList()))
+            a.Templates.OrderBy(t => t.Purpose).Select(t => new TemplateView(t.Purpose, t.TemplateName, t.LanguageCode, t.ParameterCount, t.Names())).ToList()))
             .ToList();
     }
 
@@ -106,7 +106,10 @@ public sealed class ApplicationService(IDbContextFactory<CommDbContext> factory,
         row.LanguageCode = template.LanguageCode.Trim();
 
         // An Authentication template always carries exactly the code.
+        var names = template.Purpose == MessagePurpose.PasswordResetOtp ? null : template.ParameterNames?.Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
         row.ParameterCount = template.Purpose == MessagePurpose.PasswordResetOtp ? 1 : template.ParameterCount;
+        row.ParameterNames = names is { Count: > 0 } ? string.Join(',', names) : null;
+        if (row.ParameterNames is not null) row.ParameterCount = names!.Count;
 
         await db.SaveChangesAsync(ct);
         return true;

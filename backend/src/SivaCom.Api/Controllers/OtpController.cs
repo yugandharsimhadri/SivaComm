@@ -145,6 +145,32 @@ public sealed class MessagesController(MessageService messages) : ControllerBase
         }, message: r.Error);
     }
 
+    /// <summary>
+    /// Up to 100 reminders in one call, counted once against the rate limit.
+    /// 202 when the batch was accepted, whatever happened to each item: the
+    /// caller reads Results for that.
+    /// </summary>
+    [HttpPost("reminders")]
+    [EnableRateLimiting(RateLimits.Create)]
+    public async Task<IActionResult> Reminders(RemindersRequest request, CancellationToken ct)
+    {
+        var items = (request.Items ?? []).Select(i => (i.ClientReference, i.Phone, i.Parameters ?? (IReadOnlyList<string>)[])).ToList();
+        var r = await messages.QueueRemindersAsync(HttpContext.Caller(), items, ct);
+        return ApiStatus.Result(HttpContext, r.Outcome, b => new ApiResponse
+        {
+            Success = b.Success,
+            Status = b.Status,
+            Message = b.Message,
+            Results = r.Items.Select(i => new BatchItemResponse(
+                i.ClientReference,
+                i.Result.Outcome == Outcome.Queued,
+                ApiStatus.Name(i.Result.Outcome),
+                i.Result.MessageId,
+                i.Result.Error)).ToList(),
+            CorrelationId = b.CorrelationId,
+        }, message: r.Error);
+    }
+
     /// <summary>Delivery status of one of the caller's own messages.</summary>
     [HttpGet("{messageId:guid}")]
     public async Task<IActionResult> Get(Guid messageId, CancellationToken ct)

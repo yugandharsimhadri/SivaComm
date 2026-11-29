@@ -92,6 +92,7 @@ export function ApplicationsPage() {
           <h3>Templates</h3>
           <TemplateEditor appId={a.id} purpose="PasswordResetOtp" current={a.templates.find((t) => t.purpose === 'PasswordResetOtp')} onSaved={load} />
           <TemplateEditor appId={a.id} purpose="Welcome" current={a.templates.find((t) => t.purpose === 'Welcome')} onSaved={load} />
+          <TemplateEditor appId={a.id} purpose="Reminder" current={a.templates.find((t) => t.purpose === 'Reminder')} onSaved={load} />
         </section>
       ))}
 
@@ -112,13 +113,20 @@ function TemplateEditor({ appId, purpose, current, onSaved }: {
 }) {
   const [templateName, setTemplateName] = useState(current?.templateName ?? '');
   const [languageCode, setLanguageCode] = useState(current?.languageCode ?? 'en');
-  const [parameterCount, setParameterCount] = useState(current?.parameterCount ?? (purpose === 'Welcome' ? 2 : 1));
+  const [parameterCount, setParameterCount] = useState(current?.parameterCount ?? (purpose === 'Welcome' ? 2 : purpose === 'Reminder' ? 3 : 1));
+  // Comma-separated, for a template approved with named parameters ({{name}}); empty for {{1}}, {{2}}.
+  const [names, setNames] = useState((current?.parameterNames ?? (current ? [] : purpose === 'Reminder' ? ['name', 'msg1', 'msg2'] : [])).join(', '));
   const [state, setState] = useState<string | null>(null);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const parameterNames = names.split(',').map((n) => n.trim()).filter(Boolean);
     try {
-      await put(`/api/admin/applications/${appId}/templates`, { purpose, templateName, languageCode, parameterCount });
+      await put(`/api/admin/applications/${appId}/templates`, {
+        purpose, templateName, languageCode,
+        parameterCount: parameterNames.length > 0 ? parameterNames.length : parameterCount,
+        parameterNames: parameterNames.length > 0 ? parameterNames : null,
+      });
       setState('Saved');
       onSaved();
     } catch (err) {
@@ -128,12 +136,16 @@ function TemplateEditor({ appId, purpose, current, onSaved }: {
 
   return (
     <form onSubmit={save} className="inline">
-      <strong className="purpose">{purpose === 'Welcome' ? 'Welcome' : 'Password-reset OTP'}</strong>
+      <strong className="purpose">{purpose === 'PasswordResetOtp' ? 'Password-reset OTP' : purpose}</strong>
       <label>Approved template <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} required /></label>
       <label>Language <input value={languageCode} onChange={(e) => setLanguageCode(e.target.value)} size={6} required /></label>
-      {purpose === 'Welcome' ? (
-        <label>Parameters <input type="number" min={0} max={10} value={parameterCount} onChange={(e) => setParameterCount(Number(e.target.value))} /></label>
-      ) : (
+      {purpose !== 'PasswordResetOtp' ? (<>
+        <label>Parameter names <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="name, msg1, msg2" size={18}
+          title="For a template with named parameters ({{name}}). Leave empty for numbered ones ({{1}}, {{2}})." /></label>
+        {names.trim() === '' && (
+          <label>Parameters <input type="number" min={0} max={10} value={parameterCount} onChange={(e) => setParameterCount(Number(e.target.value))} /></label>
+        )}
+      </>) : (
         <span className="muted">Authentication template · 1 parameter (the code)</span>
       )}
       <button>Save</button>

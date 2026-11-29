@@ -10,7 +10,8 @@ public sealed record ProviderMessage(
     string To,
     string TemplateName,
     string LanguageCode,
-    IReadOnlyList<string> Parameters);
+    IReadOnlyList<string> Parameters,
+    IReadOnlyList<string>? ParameterNames = null);
 
 public enum ProviderResultKind
 {

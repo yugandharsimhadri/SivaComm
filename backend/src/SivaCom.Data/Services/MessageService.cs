@@ -31,9 +31,47 @@ public sealed class MessageService(
     /// retried request gets the first message back rather than a second
     /// WhatsApp message.
     /// </summary>
-    public async Task<QueueMessageResult> QueueWelcomeAsync(
-        CallerContext caller, string clientReference, string phone, IReadOnlyList<string> parameters, CancellationToken ct)
+    public Task<QueueMessageResult> QueueWelcomeAsync(
+        CallerContext caller, string clientReference, string phone, IReadOnlyList<string> parameters, CancellationToken ct) =>
+        QueueAsync(caller, MessagePurpose.Welcome, clientReference, phone, parameters, notify: true, ct);
+
+    /// <summary>The most reminders one request may carry.</summary>
+    public const int MaxBatch = 100;
+
+    /// <summary>
+    /// Queues a batch of reminders, each judged on its own: one bad number
+    /// fails that item, not the batch. Each item is idempotent on its
+    /// clientReference exactly as a welcome is, so a batch retried after a
+    /// lost response sends nothing twice.
+    /// </summary>
+    public async Task<(Outcome Outcome, string? Error, List<(string ClientReference, QueueMessageResult Result)> Items)> QueueRemindersAsync(
+        CallerContext caller, IReadOnlyList<(string ClientReference, string Phone, IReadOnlyList<string> Parameters)> items, CancellationToken ct)
     {
+        if (items.Count is 0 or > MaxBatch)
+            return (Outcome.InvalidRequest, $"Send 1–{MaxBatch} reminders per request.", []);
+
+        if (items.Select(i => i.ClientReference).Distinct().Count() != items.Count)
+            return (Outcome.InvalidRequest, "Each clientReference may appear once per request.", []);
+
+        await using (var db = await factory.CreateDbContextAsync(ct))
+        {
+            if (!await db.ApplicationTemplates.AnyAsync(t => t.ApplicationId == caller.ApplicationId && t.Purpose == MessagePurpose.Reminder, ct))
+                return (Outcome.InvalidRequest, "No reminder template is configured for this application.", []);
+        }
+
+        var results = new List<(string, QueueMessageResult)>(items.Count);
+        foreach (var i in items)
+            results.Add((i.ClientReference ?? "", await QueueAsync(caller, MessagePurpose.Reminder, i.ClientReference ?? "", i.Phone ?? "", i.Parameters ?? [], notify: false, ct)));
+
+        if (results.Any(r => r.Item2.Outcome == Outcome.Queued)) outbox.Notify();
+        return (Outcome.Queued, null, results);
+    }
+
+    private async Task<QueueMessageResult> QueueAsync(
+        CallerContext caller, MessagePurpose purpose, string clientReference, string phone, IReadOnlyList<string> parameters, bool notify, CancellationToken ct)
+    {
+        var what = purpose == MessagePurpose.Welcome ? "welcome" : "reminder";
+
         if (clientReference is not { Length: >= 8 and <= 100 })
             return new(Outcome.InvalidRequest, Error: "clientReference must be 8–100 characters.");
 
@@ -51,24 +89,24 @@ public sealed class MessageService(
         if (existing is not null) return new(Outcome.Queued, existing.Id, existing.Status);
 
         var template = await db.ApplicationTemplates.AsNoTracking()
-            .FirstOrDefaultAsync(t => t.ApplicationId == caller.ApplicationId && t.Purpose == MessagePurpose.Welcome, ct);
+            .FirstOrDefaultAsync(t => t.ApplicationId == caller.ApplicationId && t.Purpose == purpose, ct);
         if (template is null)
-            return new(Outcome.InvalidRequest, Error: "No welcome template is configured for this application.");
+            return new(Outcome.InvalidRequest, Error: $"No {what} template is configured for this application.");
 
         if (template.ParameterCount != parameters.Count)
-            return new(Outcome.InvalidRequest, Error: $"The welcome template takes {template.ParameterCount} parameters.");
+            return new(Outcome.InvalidRequest, Error: $"The {what} template takes {template.ParameterCount} parameters.");
 
         var message = new Message
         {
             Id = Guid.CreateVersion7(),
             ApplicationId = caller.ApplicationId,
-            Purpose = MessagePurpose.Welcome,
+            Purpose = purpose,
             ClientReference = clientReference,
             TemplateName = template.TemplateName,
             LanguageCode = template.LanguageCode,
             RecipientEncrypted = crypto.Encrypt(normalised),
             RecipientMasked = PhoneNumbers.Mask(normalised),
-            PayloadEncrypted = crypto.Encrypt(JsonSerializer.Serialize(new MessagePayload(parameters))),
+            PayloadEncrypted = crypto.Encrypt(JsonSerializer.Serialize(new MessagePayload(parameters, template.Names()))),
             Status = MessageStatus.Queued,
             NextAttemptAt = now,
             CreatedAt = now,
@@ -90,7 +128,7 @@ public sealed class MessageService(
             return new(Outcome.Queued, winner.Id, winner.Status);
         }
 
-        outbox.Notify();
+        if (notify) outbox.Notify();
         return new(Outcome.Queued, message.Id, message.Status);
     }
 
