@@ -128,7 +128,7 @@ public sealed class GrantsController(OtpService otp) : ControllerBase
 [ApiController]
 [Route("api/v1/messages")]
 [Authorize(Policy = AppClaims.Policy)]
-public sealed class MessagesController(MessageService messages) : ControllerBase
+public sealed class MessagesController(MessageService messages, ILogger<MessagesController> logger) : ControllerBase
 {
     [HttpPost("welcome")]
     [EnableRateLimiting(RateLimits.Create)]
@@ -145,6 +145,48 @@ public sealed class MessagesController(MessageService messages) : ControllerBase
         }, message: r.Error);
     }
 
+    /// <summary>A general message on the Common template. Idempotent on clientReference.</summary>
+    [HttpPost("common")]
+    [EnableRateLimiting(RateLimits.Create)]
+    public async Task<IActionResult> Common(CommonRequest request, CancellationToken ct)
+    {
+        var r = await messages.QueueCommonAsync(HttpContext.Caller(), request.ClientReference, request.Phone, request.Parameters ?? [], ct);
+        return Queued(r);
+    }
+
+    /// <summary>
+    /// A bill or prescription with its PDF in the template's document header.
+    /// The body may be up to about 7 MB (a 5 MB PDF as base64); see AppSignatureHandler.
+    /// </summary>
+    [HttpPost("documents")]
+    [EnableRateLimiting(RateLimits.Create)]
+    public async Task<IActionResult> Documents(DocumentRequest request, CancellationToken ct)
+    {
+        if (!Enum.TryParse<SivaCom.Data.MessagePurpose>(request.Purpose, ignoreCase: true, out var purpose)
+            || !SivaCom.Data.MessagePurposes.CarriesDocument(purpose))
+            return ApiStatus.Result(HttpContext, Outcome.InvalidRequest, message: "purpose must be Bill or Prescription.");
+
+        var r = await messages.QueueDocumentAsync(HttpContext.Caller(), purpose, request.ClientReference, request.Phone,
+            request.Parameters ?? [], request.FileName, request.ContentBase64, ct);
+
+        // The request line that follows names the message id; this one names the PDF it carries.
+        logger.LogInformation("{Application:l} {Purpose} {ClientReference:l}: PDF {FileName:l} ({Kb} KB) -> {Status:l}{MessageId:l}{Error:l}",
+            HttpContext.Caller().ApplicationCode, purpose, request.ClientReference, request.FileName,
+            (request.ContentBase64?.Length ?? 0) * 3 / 4 / 1024, ApiStatus.Name(r.Outcome),
+            r.MessageId is { } id ? $" message {id}" : "", r.Error is null ? "" : $" - {r.Error}");
+        return Queued(r);
+    }
+
+    private IActionResult Queued(QueueMessageResult r) =>
+        ApiStatus.Result(HttpContext, r.Outcome, b => new ApiResponse
+        {
+            Success = b.Success,
+            Status = b.Status,
+            Message = b.Message,
+            MessageId = r.MessageId,
+            CorrelationId = b.CorrelationId,
+        }, message: r.Error);
+
     /// <summary>
     /// Up to 100 reminders in one call, counted once against the rate limit.
     /// 202 when the batch was accepted, whatever happened to each item: the
@@ -156,6 +198,19 @@ public sealed class MessagesController(MessageService messages) : ControllerBase
     {
         var items = (request.Items ?? []).Select(i => (i.ClientReference, i.Phone, i.Parameters ?? (IReadOnlyList<string>)[])).ToList();
         var r = await messages.QueueRemindersAsync(HttpContext.Caller(), items, ct);
+
+        // One line per reminder: the batch's own request line cannot say which
+        // ones were queued and which refused. Follow a message id further in the
+        // outbox lines ("Sending message ...", "accepted ...") and the webhook's.
+        var app = HttpContext.Caller().ApplicationCode;
+        foreach (var (reference, result) in r.Items)
+        {
+            if (result.Outcome == Outcome.Queued)
+                logger.LogInformation("{Application:l} reminder {ClientReference:l} -> QUEUED message {MessageId}", app, reference, result.MessageId);
+            else
+                logger.LogWarning("{Application:l} reminder {ClientReference:l} -> {Status:l} - {Error:l}", app, reference, ApiStatus.Name(result.Outcome), result.Error);
+        }
+
         return ApiStatus.Result(HttpContext, r.Outcome, b => new ApiResponse
         {
             Success = b.Success,

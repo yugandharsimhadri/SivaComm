@@ -187,6 +187,29 @@ item, in order:
 `400 INVALID_REQUEST` for the whole batch only when it is empty, over 100,
 repeats a `clientReference`, or the application has no reminder template.
 
+### `POST /api/v1/messages/common` — a general message
+
+```json
+{ "clientReference": "common-…", "phone": "…", "parameters": ["Ravi Kumar", "Your report is ready."] }
+```
+
+The application's `Common` template. Idempotent on `clientReference`. `202 QUEUED` with `messageId`.
+
+### `POST /api/v1/messages/documents` — a bill or prescription PDF
+
+```json
+{ "purpose": "Bill", "clientReference": "bill-…", "phone": "…", "parameters": ["Ravi Kumar"],
+  "fileName": "bill-PH0001.pdf", "contentBase64": "JVBERi0xLjcK…" }
+```
+
+`purpose` is `Bill` or `Prescription`; the PDF (at most 5 MB, and it must be a
+PDF) fills that template's Document header. SivaCom keeps it encrypted in the
+outbox, uploads it to WhatsApp's media store when sending, and wipes it once
+WhatsApp accepts the message. Idempotent on `clientReference`.
+
+**Request size.** Signed requests are limited to 16 KB, except
+`/messages/reminders` (256 KB) and `/messages/documents` (about 7 MB).
+
 ### `GET /api/v1/messages/{messageId}`
 
 The delivery status of one of **your** messages (another application's id is

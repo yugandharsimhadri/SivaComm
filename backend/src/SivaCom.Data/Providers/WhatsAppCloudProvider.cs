@@ -61,14 +61,27 @@ public sealed class WhatsAppCloudProvider(
 
     public async Task<ProviderResult> SendAsync(ProviderMessage message, CancellationToken ct)
     {
-        var components = new List<object>
+        var components = new List<object>();
+
+        // A bill or prescription: the PDF goes to WhatsApp's own media store
+        // first and the template's document header names it by id. Never a
+        // link - that would put a patient's document on a public URL.
+        if (message.Document is { } document)
         {
-            new
+            var (mediaId, failure) = await UploadAsync(message.MessageId, document, ct);
+            if (failure is not null) return failure;
+            components.Add(new
             {
-                type = "body",
-                parameters = BodyParameters(message),
-            },
-        };
+                type = "header",
+                parameters = new object[] { new { type = "document", document = new { id = mediaId, filename = document.FileName } } },
+            });
+        }
+
+        components.Add(new
+        {
+            type = "body",
+            parameters = BodyParameters(message),
+        });
 
         if (message.Purpose == MessagePurpose.PasswordResetOtp)
         {
@@ -143,6 +156,53 @@ public sealed class WhatsAppCloudProvider(
             return response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500
                 ? ProviderResult.Transient(summary)
                 : ProviderResult.Permanent(summary);
+        }
+    }
+
+    /// <summary>POST /{phone-number-id}/media; the id it returns is good for 30 days.</summary>
+    private async Task<(string? MediaId, ProviderResult? Failure)> UploadAsync(Guid messageId, ProviderDocument document, CancellationToken ct)
+    {
+        var url = $"https://graph.facebook.com/{_options.ApiVersion}/{_options.PhoneNumberId}/media";
+        try
+        {
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent("whatsapp"), "messaging_product" },
+                { new StringContent("application/pdf"), "type" },
+            };
+            var file = new ByteArrayContent(document.Content);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+            form.Add(file, "file", document.FileName);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
+            request.Headers.Authorization = new("Bearer", _options.AccessToken);
+            using var response = await http.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+
+            if (response.IsSuccessStatusCode)
+            {
+                string? id = null;
+                try
+                {
+                    using var doc = JsonDocument.Parse(body);
+                    id = doc.RootElement.TryGetProperty("id", out var v) ? v.GetString() : null;
+                }
+                catch (JsonException) { }
+                return id is null
+                    ? (null, ProviderResult.Permanent("document upload accepted without a media id"))
+                    : (id, null);
+            }
+
+            var summary = $"WhatsApp document upload {(int)response.StatusCode} {ReadError(body)}";
+            logger.LogDebug("WhatsApp refused the document for message {MessageId}: {Error}", messageId, summary);
+            return (null, response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500
+                ? ProviderResult.Transient(summary)
+                : ProviderResult.Permanent(summary));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            var reason = ex is TaskCanceledException ? "timeout uploading the document" : $"network error uploading the document: {ex.Message}";
+            return (null, ProviderResult.Transient(reason));
         }
     }
 

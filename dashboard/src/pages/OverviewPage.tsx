@@ -100,7 +100,7 @@ export function OverviewPage() {
                 <thead>
                   <tr>
                     <th>Application</th><th>Messages</th><th>Queued</th><th>Submitted</th><th>Sent</th><th>Delivered</th>
-                    <th>Read</th><th>Failed</th><th>OTPs</th><th>Verified</th><th>Failed checks</th><th>Resets done</th><th>Welcome</th><th>Reminders</th>
+                    <th>Read</th><th>Failed</th><th>OTPs</th><th>Verified</th><th>Failed checks</th><th>Resets done</th><th>Welcome</th><th>Reminders</th><th>Bills</th><th>Prescriptions</th><th>Common</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -115,9 +115,12 @@ export function OverviewPage() {
                       <td>{a.resetsCompleted}</td>
                       <td>{a.welcomeMessages}</td>
                       <td>{a.reminderMessages ?? 0}</td>
+                      <td>{a.messagesByPurpose?.Bill ?? 0}</td>
+                      <td>{a.messagesByPurpose?.Prescription ?? 0}</td>
+                      <td>{a.messagesByPurpose?.Common ?? 0}</td>
                     </tr>
                   ))}
-                  {summary.applications.length === 0 && <tr><td colSpan={14} className="muted">No applications registered yet.</td></tr>}
+                  {summary.applications.length === 0 && <tr><td colSpan={17} className="muted">No applications registered yet.</td></tr>}
                 </tbody>
               </table>
             </div>

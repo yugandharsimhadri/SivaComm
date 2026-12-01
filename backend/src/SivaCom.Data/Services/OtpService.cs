@@ -489,4 +489,6 @@ public sealed class OtpService(
 
 /// <summary>What is encrypted into <see cref="Message.PayloadEncrypted"/>.</summary>
 /// <param name="Names">Set for a template approved with named parameters, one per value.</param>
-public sealed record MessagePayload(IReadOnlyList<string> Parameters, IReadOnlyList<string>? Names = null);
+/// <param name="DocumentBase64">A bill or prescription PDF, for the template's document header.</param>
+public sealed record MessagePayload(
+    IReadOnlyList<string> Parameters, IReadOnlyList<string>? Names = null, string? DocumentName = null, string? DocumentBase64 = null);

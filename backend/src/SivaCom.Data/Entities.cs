@@ -52,6 +52,22 @@ public enum MessagePurpose
 
     /// <summary>An appointment or follow-up reminder, sent by the application in batches.</summary>
     Reminder,
+
+    /// <summary>A general message: the application's own wording in a name-and-message template.</summary>
+    Common,
+
+    /// <summary>A bill, as a PDF document header on the application's bill template.</summary>
+    Bill,
+
+    /// <summary>A prescription, as a PDF document header on the application's prescription template.</summary>
+    Prescription,
+}
+
+public static class MessagePurposes
+{
+    /// <summary>Whether messages for this purpose carry a PDF in the template's document header.</summary>
+    public static bool CarriesDocument(MessagePurpose purpose) =>
+        purpose is MessagePurpose.Bill or MessagePurpose.Prescription;
 }
 
 /// <summary>

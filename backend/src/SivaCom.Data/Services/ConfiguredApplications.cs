@@ -19,7 +19,10 @@ namespace SivaCom.Data.Services;
 ///     "Templates": {
 ///       "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
 ///       "Welcome":          { "Name": "hms_welcome", "Language": "en", "Parameters": 2 },
-///       "Reminder":         { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] }
+///       "Reminder":         { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] },
+///       "Common":           { "Name": "common", "Language": "en", "Parameters": 2 },
+///       "Bill":             { "Name": "bill", "Language": "en", "ParameterNames": [ "name" ] },
+///       "Prescription":     { "Name": "prescription", "Language": "en", "ParameterNames": [ "name" ] }
 ///     }
 ///   }
 /// ]
@@ -56,6 +59,20 @@ public sealed class ConfiguredTemplates
     public ConfiguredTemplate? PasswordResetOtp { get; set; }
     public ConfiguredTemplate? Welcome { get; set; }
     public ConfiguredTemplate? Reminder { get; set; }
+
+    /// <summary>A general name-and-message template.</summary>
+    public ConfiguredTemplate? Common { get; set; }
+
+    /// <summary>Bill and prescription templates have a <b>Document</b> header: the PDF goes there.</summary>
+    public ConfiguredTemplate? Bill { get; set; }
+    public ConfiguredTemplate? Prescription { get; set; }
+
+    /// <summary>Every template but the OTP one, which has its own rules.</summary>
+    public IEnumerable<(MessagePurpose Purpose, ConfiguredTemplate? Template)> Messages() =>
+    [
+        (MessagePurpose.Welcome, Welcome), (MessagePurpose.Reminder, Reminder), (MessagePurpose.Common, Common),
+        (MessagePurpose.Bill, Bill), (MessagePurpose.Prescription, Prescription),
+    ];
 }
 
 public sealed class ConfiguredTemplate
@@ -126,6 +143,9 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
             Check(a.Templates.PasswordResetOtp, $"{where} Templates.PasswordResetOtp", 1, 1);
             Check(a.Templates.Welcome, $"{where} Templates.Welcome", 0, 10);
             Check(a.Templates.Reminder, $"{where} Templates.Reminder", 1, 10);
+            Check(a.Templates.Common, $"{where} Templates.Common", 1, 10);
+            Check(a.Templates.Bill, $"{where} Templates.Bill", 0, 10);
+            Check(a.Templates.Prescription, $"{where} Templates.Prescription", 0, 10);
         }
 
         return errors;
@@ -203,12 +223,12 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
             }
 
             SetTemplate(db, app, MessagePurpose.PasswordResetOtp, c.Templates.PasswordResetOtp, fixedParameters: 1);
-            SetTemplate(db, app, MessagePurpose.Welcome, c.Templates.Welcome, fixedParameters: null);
-            SetTemplate(db, app, MessagePurpose.Reminder, c.Templates.Reminder, fixedParameters: null);
+            foreach (var (purpose, template) in c.Templates.Messages())
+                SetTemplate(db, app, purpose, template, fixedParameters: null);
 
             summary.Add($"{c.Code}: {(c.Enabled ? "enabled" : "disabled")}, {c.Keys.Count(k => !k.Revoked)} live key(s), " +
-                        $"OTP template {c.Templates.PasswordResetOtp?.Name ?? "(none)"}, welcome template {c.Templates.Welcome?.Name ?? "(none)"}, " +
-                        $"reminder template {c.Templates.Reminder?.Name ?? "(none)"}");
+                        $"OTP template {c.Templates.PasswordResetOtp?.Name ?? "(none)"}, " +
+                        string.Join(", ", c.Templates.Messages().Select(m => $"{m.Purpose.ToString().ToLowerInvariant()} template {m.Template?.Name ?? "(none)"}")));
         }
 
         await db.SaveChangesAsync(ct);

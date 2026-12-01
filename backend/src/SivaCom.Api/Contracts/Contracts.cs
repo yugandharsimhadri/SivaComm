@@ -26,6 +26,13 @@ public sealed record ReminderItem(string ClientReference, string Phone, IReadOnl
 
 public sealed record RemindersRequest(IReadOnlyList<ReminderItem> Items);
 
+public sealed record CommonRequest(string ClientReference, string Phone, IReadOnlyList<string> Parameters);
+
+/// <param name="Purpose">Bill or Prescription.</param>
+/// <param name="ContentBase64">The PDF, at most 5 MB.</param>
+public sealed record DocumentRequest(
+    string Purpose, string ClientReference, string Phone, IReadOnlyList<string> Parameters, string FileName, string ContentBase64);
+
 /// <summary>One reminder of a batch: QUEUED, or why that one was refused.</summary>
 public sealed record BatchItemResponse(string ClientReference, bool Success, string Status, Guid? MessageId, string? Message);
 

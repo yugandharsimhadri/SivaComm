@@ -35,7 +35,22 @@ public sealed class AppSignatureHandler(
     TimeProvider time)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, loggerFactory, encoder)
 {
+    /// <summary>Every signed call but the two below: an OTP request is a few hundred bytes.</summary>
     private const int MaxBody = 16 * 1024;
+
+    /// <summary>A reminder batch: up to 100 items of a few hundred bytes each.</summary>
+    public const int MaxReminderBatchBody = 256 * 1024;
+
+    /// <summary>A document message: the PDF (at most 5 MB) as base64, plus the rest.</summary>
+    public const int MaxDocumentBody = 7 * 1024 * 1024 + 64 * 1024;
+
+    private int Limit()
+    {
+        var path = Request.Path.Value ?? "";
+        if (path.Equals("/api/v1/messages/reminders", StringComparison.OrdinalIgnoreCase)) return MaxReminderBatchBody;
+        if (path.Equals("/api/v1/messages/documents", StringComparison.OrdinalIgnoreCase)) return MaxDocumentBody;
+        return MaxBody;
+    }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -52,11 +67,20 @@ public sealed class AppSignatureHandler(
             return AuthenticateResult.NoResult();
         }
 
-        if (Request.ContentLength > MaxBody) return AuthenticateResult.Fail("Body too large.");
+        var limit = Limit();
+        if (Request.ContentLength > limit) return AuthenticateResult.Fail("Body too large.");
 
-        Request.EnableBuffering(MaxBody);
+        Request.EnableBuffering(Math.Min(limit, 64 * 1024));
         using var buffer = new MemoryStream();
-        await Request.Body.CopyToAsync(buffer, Context.RequestAborted);
+        // Read at most one byte past the limit: a body sent without a
+        // Content-Length is held to the same limit as one with it.
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await Request.Body.ReadAsync(chunk, Context.RequestAborted)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > limit) return AuthenticateResult.Fail("Body too large.");
+        }
         Request.Body.Position = 0;
 
         var signed = new SignedRequest(

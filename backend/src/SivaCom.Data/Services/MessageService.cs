@@ -67,10 +67,50 @@ public sealed class MessageService(
         return (Outcome.Queued, null, results);
     }
 
-    private async Task<QueueMessageResult> QueueAsync(
-        CallerContext caller, MessagePurpose purpose, string clientReference, string phone, IReadOnlyList<string> parameters, bool notify, CancellationToken ct)
+    /// <summary>The largest document a message may carry, decoded.</summary>
+    public const int MaxDocumentBytes = 5 * 1024 * 1024;
+
+    /// <summary>
+    /// A general message on the application's <c>Common</c> template. Idempotent
+    /// on clientReference like a welcome.
+    /// </summary>
+    public Task<QueueMessageResult> QueueCommonAsync(
+        CallerContext caller, string clientReference, string phone, IReadOnlyList<string> parameters, CancellationToken ct) =>
+        QueueAsync(caller, MessagePurpose.Common, clientReference, phone, parameters, notify: true, ct);
+
+    /// <summary>
+    /// A bill or a prescription: the application's template for that purpose,
+    /// with the PDF as its document header. The PDF is kept encrypted only
+    /// until WhatsApp has accepted the message, like every other payload.
+    /// </summary>
+    public Task<QueueMessageResult> QueueDocumentAsync(
+        CallerContext caller, MessagePurpose purpose, string clientReference, string phone, IReadOnlyList<string> parameters,
+        string fileName, string contentBase64, CancellationToken ct)
     {
-        var what = purpose == MessagePurpose.Welcome ? "welcome" : "reminder";
+        if (!MessagePurposes.CarriesDocument(purpose))
+            return Task.FromResult(new QueueMessageResult(Outcome.InvalidRequest, Error: "purpose must be Bill or Prescription."));
+
+        if (fileName is not { Length: >= 5 and <= 100 } || !fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+            || fileName.IndexOfAny(['/', '\\', '\n', '\r', '"']) >= 0)
+            return Task.FromResult(new QueueMessageResult(Outcome.InvalidRequest, Error: "fileName must be a .pdf name of at most 100 characters."));
+
+        byte[] content;
+        try { content = Convert.FromBase64String(contentBase64 ?? ""); }
+        catch (FormatException) { return Task.FromResult(new QueueMessageResult(Outcome.InvalidRequest, Error: "contentBase64 is not base64.")); }
+
+        if (content.Length is 0 or > MaxDocumentBytes)
+            return Task.FromResult(new QueueMessageResult(Outcome.InvalidRequest, Error: "The document must be 1 byte to 5 MB."));
+        if (!content.AsSpan().StartsWith("%PDF"u8))
+            return Task.FromResult(new QueueMessageResult(Outcome.InvalidRequest, Error: "The document is not a PDF."));
+
+        return QueueAsync(caller, purpose, clientReference, phone, parameters, notify: true, ct, (fileName, contentBase64!));
+    }
+
+    private async Task<QueueMessageResult> QueueAsync(
+        CallerContext caller, MessagePurpose purpose, string clientReference, string phone, IReadOnlyList<string> parameters, bool notify,
+        CancellationToken ct, (string Name, string Base64)? document = null)
+    {
+        var what = purpose.ToString().ToLowerInvariant();
 
         if (clientReference is not { Length: >= 8 and <= 100 })
             return new(Outcome.InvalidRequest, Error: "clientReference must be 8–100 characters.");
@@ -106,7 +146,8 @@ public sealed class MessageService(
             LanguageCode = template.LanguageCode,
             RecipientEncrypted = crypto.Encrypt(normalised),
             RecipientMasked = PhoneNumbers.Mask(normalised),
-            PayloadEncrypted = crypto.Encrypt(JsonSerializer.Serialize(new MessagePayload(parameters, template.Names()))),
+            PayloadEncrypted = crypto.Encrypt(JsonSerializer.Serialize(
+                new MessagePayload(parameters, template.Names(), document?.Name, document?.Base64))),
             Status = MessageStatus.Queued,
             NextAttemptAt = now,
             CreatedAt = now,

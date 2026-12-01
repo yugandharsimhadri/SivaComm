@@ -190,7 +190,10 @@ application. Applied at every start; the database follows the file.
     "Templates": {
       "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
       "Welcome":          { "Name": "hms_welcome",  "Language": "en", "Parameters": 2 },
-      "Reminder":         { "Name": "reminder",     "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] }
+      "Reminder":         { "Name": "reminder",     "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] },
+      "Common":           { "Name": "common",       "Language": "en", "Parameters": 2 },
+      "Bill":             { "Name": "bill",         "Language": "en", "ParameterNames": [ "name" ] },
+      "Prescription":     { "Name": "prescription", "Language": "en", "ParameterNames": [ "name" ] }
     }
   }
 ]
@@ -202,6 +205,8 @@ application. Applied at every start; the database follows the file.
 | `Keys[].KeyId` / `Secret` | the **same** pair goes into the application's config file; secret ≥ 32 characters (generate as above) |
 | `Templates.PasswordResetOtp` | the Authentication template; always 1 parameter (the code) |
 | `Templates.Welcome.Parameters` | how many `{{n}}` the approved Utility template has; a welcome request with a different count is refused straight away rather than failing at Meta minutes later |
+| `Templates.Common` | a general name-and-message Utility template, numbered: `Hello {{1}}, {{2}} Thank you, Sivayaan Technologies.` |
+| `Templates.Bill`, `Templates.Prescription` | Utility templates with a **Document** header; the application sends the PDF and SivaCom uploads it to WhatsApp's media store and puts it in the header by id (never a link). Body `Hello {{name}}, Thanks for visiting. Please find the bill.` / `...the Prescription.` |
 | `Templates.Reminder` | the appointment-reminder Utility template. `ParameterNames` for a template approved with named placeholders (`{{name}}`), in the order the application sends the values; WhatsApp refuses a named template sent without them. For numbered placeholders (`{{1}}`), give `Parameters` instead. Leave the block out and reminder requests are refused |
 
 Repeat for each application (Swarnakshi, TransTrack) with its own `Code`,

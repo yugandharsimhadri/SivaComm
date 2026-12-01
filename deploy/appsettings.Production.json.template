@@ -91,7 +91,10 @@
       "Templates": {
         "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
         "Welcome": { "Name": "hms_welcome", "Language": "en", "Parameters": 2 },
-        "Reminder": { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] }
+        "Reminder": { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] },
+        "Common": { "Name": "common", "Language": "en", "Parameters": 2 },
+        "Bill": { "Name": "bill", "Language": "en", "ParameterNames": [ "name" ] },
+        "Prescription": { "Name": "prescription", "Language": "en", "ParameterNames": [ "name" ] }
       }
     }
   ],

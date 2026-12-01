@@ -93,6 +93,9 @@ export function ApplicationsPage() {
           <TemplateEditor appId={a.id} purpose="PasswordResetOtp" current={a.templates.find((t) => t.purpose === 'PasswordResetOtp')} onSaved={load} />
           <TemplateEditor appId={a.id} purpose="Welcome" current={a.templates.find((t) => t.purpose === 'Welcome')} onSaved={load} />
           <TemplateEditor appId={a.id} purpose="Reminder" current={a.templates.find((t) => t.purpose === 'Reminder')} onSaved={load} />
+          {(['Common', 'Bill', 'Prescription'] as const).map((p) => (
+            <TemplateEditor key={p} appId={a.id} purpose={p} current={a.templates.find((t) => t.purpose === p)} onSaved={load} />
+          ))}
         </section>
       ))}
 
@@ -113,9 +116,9 @@ function TemplateEditor({ appId, purpose, current, onSaved }: {
 }) {
   const [templateName, setTemplateName] = useState(current?.templateName ?? '');
   const [languageCode, setLanguageCode] = useState(current?.languageCode ?? 'en');
-  const [parameterCount, setParameterCount] = useState(current?.parameterCount ?? (purpose === 'Welcome' ? 2 : purpose === 'Reminder' ? 3 : 1));
+  const [parameterCount, setParameterCount] = useState(current?.parameterCount ?? (purpose === 'Welcome' ? 2 : purpose === 'Reminder' ? 3 : purpose === 'Common' ? 2 : 1));
   // Comma-separated, for a template approved with named parameters ({{name}}); empty for {{1}}, {{2}}.
-  const [names, setNames] = useState((current?.parameterNames ?? (current ? [] : purpose === 'Reminder' ? ['name', 'msg1', 'msg2'] : [])).join(', '));
+  const [names, setNames] = useState((current?.parameterNames ?? (current ? [] : purpose === 'Reminder' ? ['name', 'msg1', 'msg2'] : purpose === 'Bill' || purpose === 'Prescription' ? ['name'] : [])).join(', '));
   const [state, setState] = useState<string | null>(null);
 
   const save = async (e: FormEvent) => {

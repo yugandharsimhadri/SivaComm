@@ -11,7 +11,11 @@ public sealed record ProviderMessage(
     string TemplateName,
     string LanguageCode,
     IReadOnlyList<string> Parameters,
-    IReadOnlyList<string>? ParameterNames = null);
+    IReadOnlyList<string>? ParameterNames = null,
+    ProviderDocument? Document = null);
+
+/// <summary>A PDF for the template's document header (a bill or a prescription).</summary>
+public sealed record ProviderDocument(string FileName, byte[] Content);
 
 public enum ProviderResultKind
 {
@@ -63,8 +67,9 @@ public sealed class LoggingMessageProvider(ILogger<LoggingMessageProvider> logge
         {
             logger.LogWarning(
                 "DEVELOPMENT ONLY — no provider configured, message NOT sent.\n  Message : {MessageId}\n  " +
-                "Purpose : {Purpose}\n  Template: {Template:l}\n  Params  : {Parameters}",
-                message.MessageId, message.Purpose, message.TemplateName, string.Join(" | ", message.Parameters));
+                "Purpose : {Purpose}\n  Template: {Template:l}\n  Params  : {Parameters}\n  Document: {Document:l}",
+                message.MessageId, message.Purpose, message.TemplateName, string.Join(" | ", message.Parameters),
+                message.Document is { } d ? $"{d.FileName} ({d.Content.Length / 1024} KB)" : "none");
             return Task.FromResult(ProviderResult.Accepted($"log-{message.MessageId:N}"));
         }
 

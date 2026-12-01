@@ -105,7 +105,8 @@ public sealed class OutboxProcessor(
             var to = crypto.Decrypt(message.RecipientEncrypted ?? throw new CryptographicException("no recipient"));
             var payload = JsonSerializer.Deserialize<MessagePayload>(
                 crypto.Decrypt(message.PayloadEncrypted ?? throw new CryptographicException("no payload")))!;
-            outbound = new ProviderMessage(message.Id, message.Purpose, to, message.TemplateName, message.LanguageCode, payload.Parameters, payload.Names);
+            outbound = new ProviderMessage(message.Id, message.Purpose, to, message.TemplateName, message.LanguageCode, payload.Parameters, payload.Names,
+                payload.DocumentBase64 is { } pdf ? new ProviderDocument(payload.DocumentName ?? "document.pdf", Convert.FromBase64String(pdf)) : null);
         }
         catch (Exception ex) when (ex is CryptographicException or JsonException)
         {
@@ -119,9 +120,10 @@ public sealed class OutboxProcessor(
         // The messages log tells each message's story in these lines: this
         // one, then exactly one of accepted / retrying / FAILED below.
         logger.LogInformation(
-            "Sending message {MessageId} ({Purpose}, template {Template:l}/{Language:l}, {ParameterCount} parameter(s)) to {Recipient:l} " +
+            "Sending message {MessageId} ({Purpose}, template {Template:l}/{Language:l}, {ParameterCount} parameter(s){Document:l}) to {Recipient:l} " +
             "via {Provider:l}, attempt {Attempt} of {MaxAttempts}.",
             message.Id, message.Purpose, message.TemplateName, message.LanguageCode, outbound.Parameters.Count,
+            outbound.Document is { } d ? $", PDF {d.FileName} {d.Content.Length / 1024} KB" : "",
             message.RecipientMasked?.Replace('•', '*'), provider.Name, message.Attempts, _options.MaxAttempts); // ASCII: logs are read in Windows PowerShell
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
