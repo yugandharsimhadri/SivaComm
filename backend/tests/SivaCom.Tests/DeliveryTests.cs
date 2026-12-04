@@ -235,6 +235,11 @@ public sealed class ParsingTests
     [InlineData("98765 43210", "91", "919876543210")]
     [InlineData("0091 98765 43210", "", "919876543210")]
     [InlineData("+44 7700 900123", "91", "447700900123")]
+    [InlineData("9160494929", "91", "919160494929")]      // starts with 91, still a bare national number
+    [InlineData("91604 94929", "91", "919160494929")]
+    [InlineData("+91 91604 94929", "91", "919160494929")]
+    [InlineData("09160494929", "91", "919160494929")]     // trunk 0
+    [InlineData("919160494929", "91", "919160494929")]    // already has it
     public void Phone_numbers_are_normalised(string input, string cc, string expected)
     {
         Assert.True(PhoneNumbers.TryNormalise(input, cc, out var n));
