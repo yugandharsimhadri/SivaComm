@@ -16,6 +16,7 @@
 
 \set ON_ERROR_STOP on
 
+
 CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
     migration_id character varying(150) NOT NULL,
     product_version character varying(32) NOT NULL,
@@ -369,6 +370,69 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261024155431_Initial') THEN
     INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
     VALUES ('20261024155431_Initial', '10.0.11');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261129060133_ReminderTemplates') THEN
+    ALTER TABLE comm.application_templates ADD parameter_names character varying(400);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261129060133_ReminderTemplates') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261129060133_ReminderTemplates', '10.0.11');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261205170000_WhatsAppInbox') THEN
+    CREATE TABLE comm.chat_contacts (
+        id               uuid PRIMARY KEY,
+        wa_id_hmac       bytea NOT NULL,
+        wa_id_encrypted  bytea NOT NULL,
+        name             varchar(120),
+        unread           integer NOT NULL DEFAULT 0,
+        last_message_at  timestamp with time zone NOT NULL,
+        last_inbound_at  timestamp with time zone,
+        created_at       timestamp with time zone NOT NULL
+    );
+    CREATE UNIQUE INDEX ix_chat_contacts_wa_id_hmac ON comm.chat_contacts (wa_id_hmac);
+    CREATE INDEX ix_chat_contacts_last_message_at ON comm.chat_contacts (last_message_at DESC);
+
+    CREATE TABLE comm.chat_messages (
+        id               uuid PRIMARY KEY,
+        seq              bigint GENERATED ALWAYS AS IDENTITY,
+        contact_id       uuid NOT NULL REFERENCES comm.chat_contacts (id) ON DELETE CASCADE,
+        direction        varchar(3) NOT NULL CHECK (direction IN ('in', 'out')),
+        provider_message_id varchar(128),
+        kind             varchar(24) NOT NULL,
+        body_encrypted   bytea NOT NULL,
+        status           varchar(16) NOT NULL,
+        error            varchar(200),
+        sent_by          varchar(64),
+        at               timestamp with time zone NOT NULL
+    );
+    CREATE UNIQUE INDEX ix_chat_messages_provider_message_id ON comm.chat_messages (provider_message_id) WHERE provider_message_id IS NOT NULL;
+    CREATE INDEX ix_chat_messages_contact_at ON comm.chat_messages (contact_id, at, seq);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "migration_id" = '20261205170000_WhatsAppInbox') THEN
+    INSERT INTO "__EFMigrationsHistory" (migration_id, product_version)
+    VALUES ('20261205170000_WhatsAppInbox', '10.0.11');
     END IF;
 END $EF$;
 COMMIT;
