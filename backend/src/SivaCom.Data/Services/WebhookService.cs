@@ -31,7 +31,7 @@ public sealed class WebhookService(IDbContextFactory<CommDbContext> factory, Tim
     }
 
     /// <summary>Pulls the status entries out of a WhatsApp webhook body.
-    /// Anything else in it (inbound messages, template events) is ignored.</summary>
+    /// Anything else in it is ignored here; incoming messages come from <see cref="ParseInbound"/>.</summary>
     public static List<StatusUpdate> Parse(byte[] body)
     {
         var updates = new List<StatusUpdate>();
@@ -73,6 +73,64 @@ public sealed class WebhookService(IDbContextFactory<CommDbContext> factory, Tim
         }
 
         return updates;
+    }
+
+    /// <summary>Pulls the messages people sent us out of a WhatsApp webhook body.
+    /// Text, quick-reply buttons and interactive replies carry their text; any
+    /// other type (image, audio, location...) is passed on as "[image message]".</summary>
+    public static List<InboundMessage> ParseInbound(byte[] body)
+    {
+        var result = new List<InboundMessage>();
+        using var doc = JsonDocument.Parse(body);
+
+        if (!doc.RootElement.TryGetProperty("entry", out var entries)) return result;
+
+        foreach (var entry in entries.EnumerateArray())
+        {
+            if (!entry.TryGetProperty("changes", out var changes)) continue;
+            foreach (var change in changes.EnumerateArray())
+            {
+                if (!change.TryGetProperty("value", out var value) || !value.TryGetProperty("messages", out var messages)) continue;
+
+                var names = new Dictionary<string, string>();
+                if (value.TryGetProperty("contacts", out var contacts))
+                    foreach (var c in contacts.EnumerateArray())
+                        if (c.TryGetProperty("wa_id", out var w) && c.TryGetProperty("profile", out var p) &&
+                            p.TryGetProperty("name", out var n) && w.GetString() is { } waId && n.GetString() is { } name)
+                            names[waId] = name;
+
+                foreach (var m in messages.EnumerateArray())
+                {
+                    var id = m.TryGetProperty("id", out var i) ? i.GetString() : null;
+                    var from = m.TryGetProperty("from", out var f) ? f.GetString() : null;
+                    if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(from)) continue;
+
+                    var type = m.TryGetProperty("type", out var t) ? t.GetString() ?? "unknown" : "unknown";
+                    var text = type switch
+                    {
+                        "text" => Str(m, "text", "body"),
+                        "button" => Str(m, "button", "text"),
+                        "interactive" => Str(m, "interactive", "button_reply", "title") ?? Str(m, "interactive", "list_reply", "title"),
+                        _ => null,
+                    } ?? $"[{type} message]";
+
+                    var at = m.TryGetProperty("timestamp", out var ts) && long.TryParse(ts.GetString(), out var unix)
+                        ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime
+                        : DateTime.UtcNow;
+
+                    result.Add(new InboundMessage(id, from, names.GetValueOrDefault(from), text, at, type));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static string? Str(JsonElement e, params string[] path)
+    {
+        foreach (var key in path)
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(key, out e)) return null;
+        return e.ValueKind == JsonValueKind.String ? e.GetString() : null;
     }
 
     /// <returns>How many events were new (duplicates are skipped).</returns>

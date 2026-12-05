@@ -33,6 +33,8 @@ docs/
 | Create the database by SQL (role, database, schema; or everything incl. tables) | `deploy/sql/01-create-database.sql`, generated `db/full-schema.sql` and `db/migrate.sql` (regenerate: `deploy/New-SchemaScripts.ps1`) |
 | **Deploy to production: API on the Azure VM, dashboard on Cloudflare Pages** | [docs/DEPLOYMENT_AZURE.md](docs/DEPLOYMENT_AZURE.md) — zips from `deploy/New-Release.ps1`, installed with `Install-SivaCom.ps1` |
 | Configure and deploy, step by step (all settings in config files) | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — `deploy/Deploy-SivaCom.ps1`, `deploy/appsettings.Production.json.template` |
+| **Read and reply to WhatsApp messages (dashboard Inbox)** | [docs/INBOX.md](docs/INBOX.md) |
+| Team inbox in Chatwoot instead (needs a Linux server) | [docs/CHATWOOT.md](docs/CHATWOOT.md) — `deploy/chatwoot/` |
 | Set up the messages (Meta templates, server config, dashboard, app config) | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
 | Call SivaCom from an application | [docs/API.md](docs/API.md) — endpoints, signature, statuses |
 | Understand the OTP and grant rules | [docs/SECURITY.md](docs/SECURITY.md) |

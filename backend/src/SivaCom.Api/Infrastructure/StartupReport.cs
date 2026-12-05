@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using SivaCom.Data;
 using SivaCom.Data.Providers;
+using SivaCom.Data.Services;
 
 namespace SivaCom.Api.Infrastructure;
 
@@ -75,7 +76,7 @@ public static class StartupReport
             retainedFileCountLimit: config.GetValue<int?>("Logging:File:RetainedFileCountLimit") ?? 31);
     }
 
-    public static void Write(WebApplication app, WhatsAppOptions whatsApp, DatabaseOptions database)
+    public static void Write(WebApplication app, WhatsAppOptions whatsApp, DatabaseOptions database, InboundForwardOptions inbound)
     {
         var config = app.Configuration;
         var env = app.Environment;
@@ -106,6 +107,7 @@ public static class StartupReport
             "  Database     : {DbHost:l}:{DbPort}/{DbName:l} as {DbUser:l} (SSL {DbSsl:l})\n" +
             "  WhatsApp     : {WhatsApp:l}\n" +
             "  Webhook      : app secret {AppSecret:l}, verify token {VerifyToken:l}\n" +
+            "  Incoming msgs: {Inbound:l}\n" +
             "  Worker       : {Worker:l}\n" +
             "  Main log     : {MainLog:l}\n" +
             "  Messages log : {MessagesLog:l}",
@@ -115,6 +117,7 @@ public static class StartupReport
             whatsAppLine,
             string.IsNullOrWhiteSpace(whatsApp.AppSecret) ? "EMPTY (every delivery status will be refused)" : "set",
             string.IsNullOrWhiteSpace(whatsApp.WebhookVerifyToken) ? "EMPTY (Meta cannot verify the webhook)" : "set",
+            inbound.IsConfigured ? $"forwarded to {inbound.Url}" : "NOT forwarded (InboundForward:Url / ApiKey empty): QR scans never reach the CRM",
             config.GetValue("Worker:Enabled", true) ? "on" : "OFF (Worker:Enabled = false): queued messages are never sent",
             Describe(MainLogPath(config), config, "File"),
             Describe(MessagesLogPath(config), config, "Messages"));

@@ -16,3 +16,6 @@ publish/
 
 # Release zips (deploy/New-Release.ps1).
 artifacts/
+
+# Chatwoot secrets
+deploy/chatwoot/.env

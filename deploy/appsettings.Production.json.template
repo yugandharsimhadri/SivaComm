@@ -64,6 +64,39 @@
     "ApiVersion": "v21.0"
   },
 
+  "InboundForward": {
+    "//": [
+      "Messages people SEND to our WhatsApp number (QR-code scans 'Ref: L123', YES / STOP replies)",
+      "are handed to the Sivayaan CRM, which matches them to the lead and marks the QR as scanned.",
+      "Url     - the CRM API's inbound endpoint.",
+      "ApiKey  - 32+ random characters; put the SAME value in the CRM's WhatsApp:InboundKey.",
+      "Empty Url or ApiKey = incoming messages are only logged, and the CRM never sees them.",
+      "If the CRM is down, SivaCom answers Meta 503 and Meta re-delivers the message later (for up to 7 days)."
+    ],
+    "Url": "https://crmapi.sivayaantechnologies.com/api/whatsapp/inbound",
+    "ApiKey": "REPLACE-ME-WITH-32-PLUS-RANDOM-CHARACTERS",
+    "TimeoutSeconds": 10
+  },
+
+  "Inbox": {
+    "//": [
+      "The dashboard's WhatsApp Inbox keeps every chat (numbers and text encrypted with Security:MasterKey).",
+      "A chat with no new message for RetentionDays is deleted with all its messages."
+    ],
+    "RetentionDays": 180
+  },
+
+  "WebhookRelay": {
+    "//": [
+      "Meta sends the number's webhooks only to SivaCom. Each URL here gets an exact copy",
+      "(same body, same X-Hub-Signature-256), so the Chatwoot team inbox sees every incoming",
+      "message and delivery tick for two-way chat. Chatwoot's URL ends in the inbox's phone number.",
+      "Leave the list empty until Chatwoot is running (docs/CHATWOOT.md)."
+    ],
+    "Urls": [ ],
+    "TimeoutSeconds": 10
+  },
+
   "Messaging": {
     "//": "Prepended to a bare 10-digit number. Empty = refuse numbers without a country code.",
     "DefaultCountryCode": "91"

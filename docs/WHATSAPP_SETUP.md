@@ -69,3 +69,24 @@ in the dashboard. They never affect OTP verification.
 
 An OTP whose challenge ends (expired, cancelled, superseded) before it is
 sent is marked `Expired` and never sent.
+
+## Incoming messages → Sivayaan CRM
+
+SivaCom owns the one Meta webhook for the number, so it also receives the
+messages people **send** us — the field-visit QR codes (`Ref: L123`), flyer
+QR codes (`Ref: FLYER-HMS`) and `YES` / `STOP` replies. It hands each one to
+the CRM's `POST /api/whatsapp/inbound`, which matches it to the lead and marks
+the QR as scanned.
+
+1. Generate one random key (32+ characters).
+2. SivaCom `appsettings.Production.json`:
+   `"InboundForward": { "Url": "https://crmapi.sivayaantechnologies.com/api/whatsapp/inbound", "ApiKey": "<key>" }`
+3. CRM `appsettings.Production.json` (or env `WhatsApp__InboundKey`): `"WhatsApp": { "InboundKey": "<key>" }`
+4. Restart both. SivaCom's startup block shows `Incoming msgs: forwarded to …`.
+5. In Meta's webhook setup, the **messages** field must be **Subscribed**, and
+   the Meta app must be **published** (Live) — an unpublished app receives
+   only the dashboard's test webhooks, never real customer messages.
+
+If the CRM is down or refuses the key, SivaCom answers Meta 503 and Meta
+re-delivers later. Each attempt is in the main log as
+`Incoming WhatsApp message wamid… forwarded: lead 1, scanned` or `NOT forwarded: …`.

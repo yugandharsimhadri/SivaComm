@@ -151,3 +151,34 @@ export interface IssuedKey {
 }
 
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+
+// ── WhatsApp Inbox (/api/admin/inbox) ──────────────────────────────────────
+
+export interface ChatContact {
+  id: string;
+  name: string | null;
+  phone: string;
+  unread: number;
+  lastMessageAt: string;
+  lastInboundAt: string | null;
+  windowOpen: boolean;
+  windowClosesAt: string | null;
+  preview: string | null;
+  previewDirection: 'in' | 'out' | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  direction: 'in' | 'out';
+  kind: string;
+  text: string;
+  status: 'received' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+  error: string | null;
+  sentBy: string | null;
+  at: string;
+}
+
+export interface ChatThread {
+  contact: ChatContact;
+  messages: ChatMessage[];
+}

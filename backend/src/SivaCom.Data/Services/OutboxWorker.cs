@@ -75,7 +75,7 @@ public sealed class OutboxWorker(
 /// their replay window, encrypted phone numbers after a month, everything
 /// else after the record retention period.
 /// </summary>
-public sealed class RetentionService(IDbContextFactory<CommDbContext> factory, TimeProvider time, IOptions<WorkerOptions> options)
+public sealed class RetentionService(IDbContextFactory<CommDbContext> factory, TimeProvider time, IOptions<WorkerOptions> options, InboxService inbox)
 {
     public async Task SweepAsync(CancellationToken ct)
     {
@@ -95,5 +95,7 @@ public sealed class RetentionService(IDbContextFactory<CommDbContext> factory, T
         await db.VerificationGrants.Where(g => g.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
         await db.OtpChallenges.Where(c => c.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
         await db.AuditEvents.Where(a => a.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
+
+        await inbox.SweepAsync(ct);
     }
 }

@@ -127,3 +127,11 @@ public sealed class WorkerOptions
     /// <summary>Challenges, grants, events and audit rows are deleted after this.</summary>
     public int RecordRetentionDays { get; set; } = 180;
 }
+
+public sealed class InboxOptions
+{
+    public const string SectionName = "Inbox";
+
+    /// <summary>WhatsApp Inbox chats (messages and the contact) are deleted this long after their last message.</summary>
+    public int RetentionDays { get; set; } = 180;
+}

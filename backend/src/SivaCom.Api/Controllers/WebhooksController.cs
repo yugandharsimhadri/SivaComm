@@ -9,13 +9,21 @@ using SivaCom.Data.Services;
 namespace SivaCom.Api.Controllers;
 
 /// <summary>
-/// Meta's delivery receipts. Anonymous at the HTTP level and authenticated by
+/// Meta's webhook: delivery receipts, and the messages people send us, which
+/// are handed to the CRM (<see cref="InboundForwarder"/>); an exact copy also
+/// goes to the Chatwoot inbox (<see cref="WebhookRelay"/>). Anonymous at the HTTP level and authenticated by
 /// Meta's own signature over the raw body, checked before anything is parsed.
 /// </summary>
 [ApiController]
 [Route("api/v1/webhooks/whatsapp")]
 [AllowAnonymous]
-public sealed class WebhooksController(WebhookService webhooks, IOptions<WhatsAppOptions> options, ILogger<WebhooksController> logger) : ControllerBase
+public sealed class WebhooksController(
+    WebhookService webhooks,
+    InboundForwarder forwarder,
+    WebhookRelay relay,
+    InboxService inbox,
+    IOptions<WhatsAppOptions> options,
+    ILogger<WebhooksController> logger) : ControllerBase
 {
     /// <summary>Meta's one-time subscription handshake.</summary>
     [HttpGet]
@@ -56,9 +64,11 @@ public sealed class WebhooksController(WebhookService webhooks, IOptions<WhatsAp
         }
 
         List<StatusUpdate> updates;
+        List<InboundMessage> inbound;
         try
         {
             updates = WebhookService.Parse(body);
+            inbound = WebhookService.ParseInbound(body);
         }
         catch (System.Text.Json.JsonException)
         {
@@ -66,6 +76,20 @@ public sealed class WebhooksController(WebhookService webhooks, IOptions<WhatsAp
         }
 
         await webhooks.ApplyAsync(updates, ct);
+
+        // The WhatsApp Inbox in the dashboard: incoming messages, and ticks
+        // for replies sent from it. A database error here is a 500, so Meta
+        // re-delivers; both steps skip what they already recorded.
+        await inbox.RecordInboundAsync(inbound, ct);
+        await inbox.ApplyStatusesAsync(updates, ct);
+
+        // A message the CRM or the inbox could not take is answered 503 so
+        // Meta delivers the webhook again. Every step skips what it already
+        // handled, so a retry only redoes what failed.
+        var forwardedOk = await forwarder.ForwardAllAsync(inbound, ct);
+        var relayedOk = await relay.RelayAsync(body, Request.Headers["X-Hub-Signature-256"], ct);
+        if (!forwardedOk || !relayedOk)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
 
         // 200 promptly, including for duplicates: anything else makes Meta
         // retry, and the retries are what duplicates are.

@@ -13,6 +13,7 @@ public sealed class Crypto
 {
     private readonly byte[] _encryptionKey;
     private readonly byte[] _otpKey;
+    private readonly byte[] _lookupKey;
 
     public Crypto(IOptions<SecurityOptions> options)
     {
@@ -24,6 +25,7 @@ public sealed class Crypto
         // application secret already in the database becomes unreadable.
         _encryptionKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: "sivacomm/encryption/v1"u8.ToArray());
         _otpKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: "sivacomm/otp-hmac/v1"u8.ToArray());
+        _lookupKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: "sivacomm/lookup-hmac/v1"u8.ToArray());
     }
 
     private static byte[] Decode(string masterKey)
@@ -62,6 +64,13 @@ public sealed class Crypto
         aes.Decrypt(blob.AsSpan(0, 12), blob.AsSpan(28), blob.AsSpan(12, 16), plain);
         return Encoding.UTF8.GetString(plain);
     }
+
+    /// <summary>
+    /// A keyed fingerprint for finding a row by a value that is stored only
+    /// encrypted (a WhatsApp number in the inbox). Keyed, so a database dump
+    /// cannot be searched for a known number without the master key.
+    /// </summary>
+    public byte[] LookupHmac(string value) => HMACSHA256.HashData(_lookupKey, Encoding.UTF8.GetBytes(value));
 
     // ── OTP ─────────────────────────────────────────────────────────────────
 

@@ -52,6 +52,9 @@ builder.Services.Configure<SecurityOptions>(config.GetSection(SecurityOptions.Se
 builder.Services.Configure<MessagingOptions>(config.GetSection(MessagingOptions.SectionName));
 builder.Services.Configure<WorkerOptions>(config.GetSection(WorkerOptions.SectionName));
 builder.Services.Configure<WhatsAppOptions>(config.GetSection(WhatsAppOptions.SectionName));
+builder.Services.Configure<InboundForwardOptions>(config.GetSection(InboundForwardOptions.SectionName));
+builder.Services.Configure<WebhookRelayOptions>(config.GetSection(WebhookRelayOptions.SectionName));
+builder.Services.Configure<InboxOptions>(config.GetSection(InboxOptions.SectionName));
 
 var database = config.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>() ?? new DatabaseOptions();
 if (string.IsNullOrWhiteSpace(database.ConnectionString) && string.IsNullOrWhiteSpace(database.Password))
@@ -79,6 +82,7 @@ builder.Services.AddSingleton<OutboxSignal>();
 builder.Services.AddSingleton<OtpService>();
 builder.Services.AddSingleton<MessageService>();
 builder.Services.AddSingleton<WebhookService>();
+builder.Services.AddSingleton<InboxService>();
 builder.Services.AddSingleton<ApplicationService>();
 builder.Services.AddSingleton<DashboardService>();
 builder.Services.AddSingleton<AdminService>();
@@ -92,9 +96,23 @@ builder.Services.AddHostedService<OutboxWorker>();
 // otherwise — and the log only shows codes in Development.
 var whatsApp = config.GetSection(WhatsAppOptions.SectionName).Get<WhatsAppOptions>() ?? new WhatsAppOptions();
 if (whatsApp.IsConfigured)
+{
     builder.Services.AddHttpClient<IMessageProvider, WhatsAppCloudProvider>(c => c.Timeout = TimeSpan.FromSeconds(15));
+    builder.Services.AddHttpClient<IChatSender, WhatsAppChatSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+}
 else
+{
     builder.Services.AddSingleton<IMessageProvider, LoggingMessageProvider>();
+    builder.Services.AddSingleton<IChatSender, NotConfiguredChatSender>();
+}
+
+// Incoming WhatsApp messages (QR scans, YES/STOP replies) are handed to the
+// CRM; InboundForward:Url empty = they are logged and dropped.
+builder.Services.AddHttpClient<InboundForwarder>();
+
+// WebhookRelay:Urls — exact copies of every Meta webhook, for the Chatwoot
+// team inbox (two-way chat). Empty = none.
+builder.Services.AddHttpClient<WebhookRelay>();
 
 // DataProtection:KeysPath — where the keys that encrypt the dashboard's login
 // cookie live. Set it on a server, or every restart signs every operator out.
@@ -225,7 +243,8 @@ if (await app.Services.GetRequiredService<AdminService>()
         .EnsureBootstrapAdminAsync(config["Admin:Username"], config["Admin:Password"], default))
     app.Logger.LogWarning("Created the first dashboard admin '{User}' from configuration.", config["Admin:Username"]);
 
-StartupReport.Write(app, whatsApp, database);
+StartupReport.Write(app, whatsApp, database,
+    config.GetSection(InboundForwardOptions.SectionName).Get<InboundForwardOptions>() ?? new InboundForwardOptions());
 
 // ── Pipeline ─────────────────────────────────────────────────────────────
 var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor };

@@ -291,6 +291,35 @@ public sealed class ApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Incoming_whatsapp_message_reaches_the_inbox_and_a_closed_window_refuses_a_reply()
+    {
+        var body = """
+            {"object":"whatsapp_business_account","entry":[{"id":"1","changes":[{"field":"messages","value":{
+              "contacts":[{"profile":{"name":"Dr Rao"},"wa_id":"919876543210"}],
+              "messages":[{"from":"919876543210","id":"wamid.api1","timestamp":"1700000000","type":"text","text":{"body":"Ref: L1"}}]}}]}]}
+            """;
+        using var hook = new HttpRequestMessage(HttpMethod.Post, "/api/v1/webhooks/whatsapp") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        hook.Headers.Add("X-Hub-Signature-256",
+            "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData("meta-app-secret"u8.ToArray(), Encoding.UTF8.GetBytes(body))));
+        Assert.Equal(HttpStatusCode.OK, (await _factory.CreateClient().SendAsync(hook)).StatusCode);
+
+        var admin = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        admin.DefaultRequestHeaders.Add("X-SivaCom-Admin", "1");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await admin.GetAsync("/api/admin/inbox")).StatusCode);
+        await admin.PostAsJsonAsync("/api/admin/auth/login", new { username = "ops", password = "ops-password-for-tests" });
+
+        var page = await JsonAsync(await admin.GetAsync("/api/admin/inbox"));
+        var chat = page.GetProperty("items").EnumerateArray().Single();
+        Assert.Equal("Dr Rao", chat.GetProperty("name").GetString());
+        Assert.Equal("Ref: L1", chat.GetProperty("preview").GetString());
+        Assert.Equal(1, (await JsonAsync(await admin.GetAsync("/api/admin/inbox/unread"))).GetProperty("messages").GetInt32());
+
+        // The message is from 2023: far outside WhatsApp's 24-hour reply window.
+        var id = chat.GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/admin/inbox/{id}/reply", new { text = "hello" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Health_endpoints_answer()
     {
         var client = _factory.CreateClient();

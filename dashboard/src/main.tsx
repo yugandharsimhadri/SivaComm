@@ -1,17 +1,30 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, post } from './api';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { MessagesPage } from './pages/MessagesPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
+import { InboxPage } from './pages/InboxPage';
 import './styles.css';
 
-type Tab = 'overview' | 'messages' | 'applications';
+type Tab = 'overview' | 'inbox' | 'messages' | 'applications';
 
 function App() {
   const [user, setUser] = useState<string | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('overview');
+  const [unread, setUnread] = useState(0);
+
+  // The Inbox tab shows how many WhatsApp messages are waiting, on every tab.
+  const refreshUnread = useCallback(() => {
+    api<{ messages: number }>('/api/admin/inbox/unread').then((u) => setUnread(u.messages)).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    refreshUnread();
+    const t = window.setInterval(refreshUnread, 15_000);
+    return () => window.clearInterval(t);
+  }, [user, refreshUnread]);
 
   useEffect(() => {
     api<{ username: string }>('/api/admin/auth/me')
@@ -36,9 +49,10 @@ function App() {
       <header>
         <strong>SivaCom</strong>
         <nav>
-          {(['overview', 'messages', 'applications'] as Tab[]).map((t) => (
+          {(['overview', 'inbox', 'messages', 'applications'] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-              {t[0].toUpperCase() + t.slice(1)}
+              {t === 'inbox' ? 'WhatsApp Inbox' : t[0].toUpperCase() + t.slice(1)}
+              {t === 'inbox' && unread > 0 && <span className="unread nav">{unread}</span>}
             </button>
           ))}
         </nav>
@@ -48,6 +62,7 @@ function App() {
       </header>
       <main>
         {tab === 'overview' && <OverviewPage />}
+        {tab === 'inbox' && <InboxPage onUnreadChanged={refreshUnread} />}
         {tab === 'messages' && <MessagesPage />}
         {tab === 'applications' && <ApplicationsPage />}
       </main>
