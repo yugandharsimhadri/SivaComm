@@ -50,7 +50,7 @@ public enum MessagePurpose
     PasswordResetOtp,
     Welcome,
 
-    /// <summary>An appointment or follow-up reminder, sent by the application in batches.</summary>
+    /// <summary>A follow-up reminder (HMS: follow-ups, revisits, vaccines due), sent by the application in batches.</summary>
     Reminder,
 
     /// <summary>A general message: the application's own wording in a name-and-message template.</summary>
@@ -61,6 +61,10 @@ public enum MessagePurpose
 
     /// <summary>A prescription, as a PDF document header on the application's prescription template.</summary>
     Prescription,
+
+    /// <summary>An appointment reminder, sent in batches like <see cref="Reminder"/> on its own template.
+    /// Stored as text (at most 24 characters), so adding it needed no migration.</summary>
+    AppointmentReminder,
 }
 
 public static class MessagePurposes
@@ -68,6 +72,10 @@ public static class MessagePurposes
     /// <summary>Whether messages for this purpose carry a PDF in the template's document header.</summary>
     public static bool CarriesDocument(MessagePurpose purpose) =>
         purpose is MessagePurpose.Bill or MessagePurpose.Prescription;
+
+    /// <summary>Whether messages for this purpose are sent in batches on /messages/reminders.</summary>
+    public static bool IsReminder(MessagePurpose purpose) =>
+        purpose is MessagePurpose.Reminder or MessagePurpose.AppointmentReminder;
 }
 
 /// <summary>

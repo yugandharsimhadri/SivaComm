@@ -67,16 +67,19 @@ words, numbered placeholders. HMS's:
 | Body | `Welcome to Sivayaan HMS, {{1}}. Your admin username is {{2}} — sign in with the password you chose. Password reset codes will come to this number.` |
 | Sample values | `{{1}}` Sunrise Clinic, `{{2}}` drsri@sunrise |
 
-**c) A reminder template per application** — category **Utility**, named
-placeholders. HMS's:
+**c) Reminder, bill and prescription templates per application** — category
+**Utility**, named placeholders, language English (`en`). HMS's:
 
-| Field | Value |
-|---|---|
-| Category | **Utility** |
-| Name | `reminder` |
-| Language | English (`en`) |
-| Body | `Hello {{name}}, This is regarding your {{msg1}} for {{msg2}} Thank you, Sivayaan Technologies.` |
-| Sample values | `{{name}}` Ravi Kumar, `{{msg1}}` appointment with Dr. Rao at Sunrise Clinic, `{{msg2}}` Mon, 30 Nov 2026 at 10:30 AM |
+| Purpose | Name | Header | Body |
+|---|---|---|---|
+| Reminder | `hms_followup_reminder` | none | `Hello {{patient_name}}, your follow-up visit at {{hospital_name}} is due on {{followup_date}}. Please call {{phone_number}} to book an appointment. Thank you.` |
+| AppointmentReminder | `hms_appointment_reminder` | none | `Hello {{patient_name}}, this is a reminder of your appointment at {{hospital_name}} with {{doctor_name}} on {{appointment_date}} at {{appointment_time}}. Please arrive 30 minutes early. To reschedule, call {{phone_number}} during working hours.` |
+| Bill | `hms_bill_generated` | Document | `Hello {{patient_name}}, bill {{bill_number}} dated {{bill_date}} has been generated at {{hospital_name}}. The amount is Rs. {{amount}}. Please contact the billing desk on {{phone_number}} for any questions.` |
+| Prescription | `hms_prescription_ready` | Document | `Hello {{patient_name}}, your prescription from your visit to {{hospital_name}} on {{visit_date}} with {{doctor_name}} is ready. Please collect it at the pharmacy or call {{phone_number}} for help.` |
+
+The `ParameterNames` in SivaCom's file (below) must list each template's
+placeholders in exactly the order of that template's row here: that is the
+order HMS sends the values.
 
 The language code you register in SivaCom must match the approved one
 exactly — `en` and `en_US` are different templates to Meta.
@@ -190,10 +193,15 @@ application. Applied at every start; the database follows the file.
     "Templates": {
       "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
       "Welcome":          { "Name": "hms_welcome",  "Language": "en", "Parameters": 2 },
-      "Reminder":         { "Name": "reminder",     "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] },
-      "Common":           { "Name": "common",       "Language": "en", "Parameters": 2 },
-      "Bill":             { "Name": "bill",         "Language": "en", "ParameterNames": [ "name" ] },
-      "Prescription":     { "Name": "prescription", "Language": "en", "ParameterNames": [ "name" ] }
+      "Reminder":            { "Name": "hms_followup_reminder", "Language": "en",
+                               "ParameterNames": [ "patient_name", "hospital_name", "followup_date", "phone_number" ] },
+      "AppointmentReminder": { "Name": "hms_appointment_reminder", "Language": "en",
+                               "ParameterNames": [ "patient_name", "hospital_name", "doctor_name", "appointment_date", "appointment_time", "phone_number" ] },
+      "Common":              { "Name": "common", "Language": "en", "Parameters": 2 },
+      "Bill":                { "Name": "hms_bill_generated", "Language": "en",
+                               "ParameterNames": [ "patient_name", "bill_number", "bill_date", "hospital_name", "amount", "phone_number" ] },
+      "Prescription":        { "Name": "hms_prescription_ready", "Language": "en",
+                               "ParameterNames": [ "patient_name", "hospital_name", "visit_date", "doctor_name", "phone_number" ] }
     }
   }
 ]

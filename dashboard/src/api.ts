@@ -91,7 +91,7 @@ export interface Summary {
 export interface MessageRow {
   id: string;
   application: string;
-  purpose: 'PasswordResetOtp' | 'Welcome' | 'Reminder' | 'Common' | 'Bill' | 'Prescription';
+  purpose: 'PasswordResetOtp' | 'Welcome' | 'Reminder' | 'AppointmentReminder' | 'Common' | 'Bill' | 'Prescription';
   status: string;
   recipient: string;
   template: string;
@@ -127,7 +127,7 @@ export interface KeyView {
 }
 
 export interface TemplateView {
-  purpose: 'PasswordResetOtp' | 'Welcome' | 'Reminder' | 'Common' | 'Bill' | 'Prescription';
+  purpose: 'PasswordResetOtp' | 'Welcome' | 'Reminder' | 'AppointmentReminder' | 'Common' | 'Bill' | 'Prescription';
   templateName: string;
   languageCode: string;
   parameterCount: number;

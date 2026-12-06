@@ -196,8 +196,13 @@ public sealed class MessagesController(MessageService messages, ILogger<Messages
     [EnableRateLimiting(RateLimits.Create)]
     public async Task<IActionResult> Reminders(RemindersRequest request, CancellationToken ct)
     {
+        var purpose = SivaCom.Data.MessagePurpose.Reminder;
+        if (!string.IsNullOrWhiteSpace(request.Purpose)
+            && (!Enum.TryParse(request.Purpose, ignoreCase: true, out purpose) || !SivaCom.Data.MessagePurposes.IsReminder(purpose)))
+            return ApiStatus.Result(HttpContext, Outcome.InvalidRequest, message: "purpose must be Reminder or AppointmentReminder.");
+
         var items = (request.Items ?? []).Select(i => (i.ClientReference, i.Phone, i.Parameters ?? (IReadOnlyList<string>)[])).ToList();
-        var r = await messages.QueueRemindersAsync(HttpContext.Caller(), items, ct);
+        var r = await messages.QueueRemindersAsync(HttpContext.Caller(), items, ct, purpose);
 
         // One line per reminder: the batch's own request line cannot say which
         // ones were queued and which refused. Follow a message id further in the
@@ -206,9 +211,9 @@ public sealed class MessagesController(MessageService messages, ILogger<Messages
         foreach (var (reference, result) in r.Items)
         {
             if (result.Outcome == Outcome.Queued)
-                logger.LogInformation("{Application:l} reminder {ClientReference:l} -> QUEUED message {MessageId}", app, reference, result.MessageId);
+                logger.LogInformation("{Application:l} {Purpose} {ClientReference:l} -> QUEUED message {MessageId}", app, purpose, reference, result.MessageId);
             else
-                logger.LogWarning("{Application:l} reminder {ClientReference:l} -> {Status:l} - {Error:l}", app, reference, ApiStatus.Name(result.Outcome), result.Error);
+                logger.LogWarning("{Application:l} {Purpose} {ClientReference:l} -> {Status:l} - {Error:l}", app, purpose, reference, ApiStatus.Name(result.Outcome), result.Error);
         }
 
         return ApiStatus.Result(HttpContext, r.Outcome, b => new ApiResponse

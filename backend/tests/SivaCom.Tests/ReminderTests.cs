@@ -143,4 +143,56 @@ public sealed class ReminderTests : IAsyncLifetime
             e => e.Contains("Parameters must be 1–10"));
         Assert.Empty(ConfiguredApplicationsSync.Validate([With(new() { Name = "reminder", ParameterNames = ["name", "msg1", "msg2"] })]));
     }
+
+    private static readonly string[] AppointmentNames =
+        ["patient_name", "hospital_name", "doctor_name", "appointment_date", "appointment_time", "phone_number"];
+
+    [Fact]
+    public async Task Appointment_reminders_go_on_their_own_template_set_from_the_file()
+    {
+        // From the config file: the template row it writes.
+        var file = new ConfiguredApplication
+        {
+            Code = "hms-config",
+            Name = "Sivayaan HMS",
+            Keys = [new ConfiguredKey { KeyId = "k1", Secret = "secret-a-0123456789abcdefghijklmnopqrstuv" }],
+            Templates = new ConfiguredTemplates
+            {
+                Reminder = new ConfiguredTemplate { Name = "hms_followup_reminder", ParameterNames = ["patient_name", "hospital_name", "followup_date", "phone_number"] },
+                AppointmentReminder = new ConfiguredTemplate { Name = "hms_appointment_reminder", ParameterNames = [.. AppointmentNames] },
+            },
+        };
+        Assert.Empty(ConfiguredApplicationsSync.Validate([file]));
+        await new ConfiguredApplicationsSync(h.Db.Factory, h.Crypto, h.Time).ApplyAsync([file], default);
+        await using (var check = h.Db.Context())
+        {
+            var t = await check.ApplicationTemplates.SingleAsync(x => x.Purpose == MessagePurpose.AppointmentReminder);
+            Assert.Equal(("hms_appointment_reminder", 6, string.Join(',', AppointmentNames)), (t.TemplateName, t.ParameterCount, t.ParameterNames));
+        }
+
+        var app = await h.AppAsync("hms-web");
+        await h.Applications.SetTemplateAsync(app.ApplicationId,
+            new TemplateView(MessagePurpose.Reminder, "hms_followup_reminder", "en", 0, ["patient_name", "hospital_name", "followup_date", "phone_number"]), default);
+        await h.Applications.SetTemplateAsync(app.ApplicationId,
+            new TemplateView(MessagePurpose.AppointmentReminder, "hms_appointment_reminder", "en", 0, AppointmentNames), default);
+
+        var r = await h.Messages.QueueRemindersAsync(app,
+            [("reminder-0000001", "9876543210", ["Ravi Kumar", "Sunrise Clinic", "Dr. Priya Nair", "Mon, 30 Nov 2026", "10:30 AM", "0866 2412345"])],
+            default, MessagePurpose.AppointmentReminder);
+        Assert.Equal([Outcome.Queued], r.Items.Select(i => i.Result.Outcome));
+
+        // The follow-up template takes four values; six are refused for it.
+        var wrong = await h.Messages.QueueRemindersAsync(app,
+            [("reminder-0000002", "9876543210", ["Ravi Kumar", "Sunrise Clinic", "Dr. Priya Nair", "Mon, 30 Nov 2026", "10:30 AM", "0866 2412345"])], default);
+        Assert.Equal([Outcome.InvalidRequest], wrong.Items.Select(i => i.Result.Outcome));
+
+        // Only reminder purposes may come in on the reminders batch.
+        Assert.Equal(Outcome.InvalidRequest,
+            (await h.Messages.QueueRemindersAsync(app, [Item("reminder-0000003", "9876543210")], default, MessagePurpose.Bill)).Outcome);
+
+        await using var db = h.Db.Context();
+        var m = await db.Messages.SingleAsync();
+        Assert.Equal(MessagePurpose.AppointmentReminder, m.Purpose);
+        Assert.Equal("hms_appointment_reminder", m.TemplateName);
+    }
 }

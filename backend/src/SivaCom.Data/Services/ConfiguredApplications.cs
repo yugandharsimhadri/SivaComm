@@ -18,11 +18,16 @@ namespace SivaCom.Data.Services;
 ///     "Keys": [ { "KeyId": "hms-2026-10", "Secret": "..." } ],
 ///     "Templates": {
 ///       "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
-///       "Welcome":          { "Name": "hms_welcome", "Language": "en", "Parameters": 2 },
-///       "Reminder":         { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] },
-///       "Common":           { "Name": "common", "Language": "en", "Parameters": 2 },
-///       "Bill":             { "Name": "bill", "Language": "en", "ParameterNames": [ "name" ] },
-///       "Prescription":     { "Name": "prescription", "Language": "en", "ParameterNames": [ "name" ] }
+///       "Welcome":             { "Name": "hms_welcome", "Language": "en", "Parameters": 2 },
+///       "Reminder":            { "Name": "hms_followup_reminder", "Language": "en",
+///                                "ParameterNames": [ "patient_name", "hospital_name", "followup_date", "phone_number" ] },
+///       "AppointmentReminder": { "Name": "hms_appointment_reminder", "Language": "en",
+///                                "ParameterNames": [ "patient_name", "hospital_name", "doctor_name", "appointment_date", "appointment_time", "phone_number" ] },
+///       "Common":              { "Name": "common", "Language": "en", "Parameters": 2 },
+///       "Bill":                { "Name": "hms_bill_generated", "Language": "en",
+///                                "ParameterNames": [ "patient_name", "bill_number", "bill_date", "hospital_name", "amount", "phone_number" ] },
+///       "Prescription":        { "Name": "hms_prescription_ready", "Language": "en",
+///                                "ParameterNames": [ "patient_name", "hospital_name", "visit_date", "doctor_name", "phone_number" ] }
 ///     }
 ///   }
 /// ]
@@ -60,6 +65,9 @@ public sealed class ConfiguredTemplates
     public ConfiguredTemplate? Welcome { get; set; }
     public ConfiguredTemplate? Reminder { get; set; }
 
+    /// <summary>Appointment reminders: batched like <see cref="Reminder"/>, on their own template.</summary>
+    public ConfiguredTemplate? AppointmentReminder { get; set; }
+
     /// <summary>A general name-and-message template.</summary>
     public ConfiguredTemplate? Common { get; set; }
 
@@ -70,8 +78,8 @@ public sealed class ConfiguredTemplates
     /// <summary>Every template but the OTP one, which has its own rules.</summary>
     public IEnumerable<(MessagePurpose Purpose, ConfiguredTemplate? Template)> Messages() =>
     [
-        (MessagePurpose.Welcome, Welcome), (MessagePurpose.Reminder, Reminder), (MessagePurpose.Common, Common),
-        (MessagePurpose.Bill, Bill), (MessagePurpose.Prescription, Prescription),
+        (MessagePurpose.Welcome, Welcome), (MessagePurpose.Reminder, Reminder), (MessagePurpose.AppointmentReminder, AppointmentReminder),
+        (MessagePurpose.Common, Common), (MessagePurpose.Bill, Bill), (MessagePurpose.Prescription, Prescription),
     ];
 }
 
@@ -143,6 +151,7 @@ public sealed class ConfiguredApplicationsSync(IDbContextFactory<CommDbContext> 
             Check(a.Templates.PasswordResetOtp, $"{where} Templates.PasswordResetOtp", 1, 1);
             Check(a.Templates.Welcome, $"{where} Templates.Welcome", 0, 10);
             Check(a.Templates.Reminder, $"{where} Templates.Reminder", 1, 10);
+            Check(a.Templates.AppointmentReminder, $"{where} Templates.AppointmentReminder", 1, 10);
             Check(a.Templates.Common, $"{where} Templates.Common", 1, 10);
             Check(a.Templates.Bill, $"{where} Templates.Bill", 0, 10);
             Check(a.Templates.Prescription, $"{where} Templates.Prescription", 0, 10);

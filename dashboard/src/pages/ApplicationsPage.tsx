@@ -92,8 +92,7 @@ export function ApplicationsPage() {
           <h3>Templates</h3>
           <TemplateEditor appId={a.id} purpose="PasswordResetOtp" current={a.templates.find((t) => t.purpose === 'PasswordResetOtp')} onSaved={load} />
           <TemplateEditor appId={a.id} purpose="Welcome" current={a.templates.find((t) => t.purpose === 'Welcome')} onSaved={load} />
-          <TemplateEditor appId={a.id} purpose="Reminder" current={a.templates.find((t) => t.purpose === 'Reminder')} onSaved={load} />
-          {(['Common', 'Bill', 'Prescription'] as const).map((p) => (
+          {(['Reminder', 'AppointmentReminder', 'Common', 'Bill', 'Prescription'] as const).map((p) => (
             <TemplateEditor key={p} appId={a.id} purpose={p} current={a.templates.find((t) => t.purpose === p)} onSaved={load} />
           ))}
         </section>
@@ -111,14 +110,24 @@ export function ApplicationsPage() {
   );
 }
 
+/** The named parameters of the HMS templates, offered when a purpose has no template yet. */
+const DEFAULT_NAMES: Partial<Record<TemplateView['purpose'], string[]>> = {
+  Reminder: ['patient_name', 'hospital_name', 'followup_date', 'phone_number'],
+  AppointmentReminder: ['patient_name', 'hospital_name', 'doctor_name', 'appointment_date', 'appointment_time', 'phone_number'],
+  Bill: ['patient_name', 'bill_number', 'bill_date', 'hospital_name', 'amount', 'phone_number'],
+  Prescription: ['patient_name', 'hospital_name', 'visit_date', 'doctor_name', 'phone_number'],
+};
+
 function TemplateEditor({ appId, purpose, current, onSaved }: {
   appId: string; purpose: TemplateView['purpose']; current?: TemplateView; onSaved: () => void;
 }) {
   const [templateName, setTemplateName] = useState(current?.templateName ?? '');
   const [languageCode, setLanguageCode] = useState(current?.languageCode ?? 'en');
-  const [parameterCount, setParameterCount] = useState(current?.parameterCount ?? (purpose === 'Welcome' ? 2 : purpose === 'Reminder' ? 3 : purpose === 'Common' ? 2 : 1));
+  // Defaults for a template not set yet: the hms_* templates' named parameters.
+  const defaultNames = DEFAULT_NAMES[purpose] ?? [];
+  const [parameterCount, setParameterCount] = useState(current?.parameterCount ?? (defaultNames.length || (purpose === 'Welcome' || purpose === 'Common' ? 2 : 1)));
   // Comma-separated, for a template approved with named parameters ({{name}}); empty for {{1}}, {{2}}.
-  const [names, setNames] = useState((current?.parameterNames ?? (current ? [] : purpose === 'Reminder' ? ['name', 'msg1', 'msg2'] : purpose === 'Bill' || purpose === 'Prescription' ? ['name'] : [])).join(', '));
+  const [names, setNames] = useState((current?.parameterNames ?? (current ? [] : defaultNames)).join(', '));
   const [state, setState] = useState<string | null>(null);
 
   const save = async (e: FormEvent) => {
@@ -139,7 +148,7 @@ function TemplateEditor({ appId, purpose, current, onSaved }: {
 
   return (
     <form onSubmit={save} className="inline">
-      <strong className="purpose">{purpose === 'PasswordResetOtp' ? 'Password-reset OTP' : purpose}</strong>
+      <strong className="purpose">{purpose === 'PasswordResetOtp' ? 'Password-reset OTP' : purpose === 'AppointmentReminder' ? 'Appointment reminder' : purpose}</strong>
       <label>Approved template <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} required /></label>
       <label>Language <input value={languageCode} onChange={(e) => setLanguageCode(e.target.value)} size={6} required /></label>
       {purpose !== 'PasswordResetOtp' ? (<>

@@ -55,7 +55,8 @@ export function MessagesPage() {
             <option value="">All</option>
             <option value="PasswordResetOtp">Password-reset OTP</option>
             <option value="Welcome">Welcome</option>
-            <option value="Reminder">Reminder</option>
+            <option value="Reminder">Reminder (follow-up)</option>
+            <option value="AppointmentReminder">Appointment reminder</option>
             <option value="Common">Common</option>
             <option value="Bill">Bill</option>
             <option value="Prescription">Prescription</option>

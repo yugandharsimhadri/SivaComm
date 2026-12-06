@@ -97,7 +97,7 @@ public sealed class DashboardService(IDbContextFactory<CommDbContext> factory)
                 failures.GetValueOrDefault(a.Id),
                 completed.GetValueOrDefault(a.Id),
                 mine.Where(m => m.Status == MessageStatus.Failed).Sum(m => m.Count),
-                mine.Where(m => m.Purpose == MessagePurpose.Reminder).Sum(m => m.Count),
+                mine.Where(m => MessagePurposes.IsReminder(m.Purpose)).Sum(m => m.Count),
                 mine.GroupBy(m => m.Purpose.ToString()).ToDictionary(g => g.Key, g => g.Sum(m => m.Count)));
         }).ToList();
 

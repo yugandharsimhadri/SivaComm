@@ -165,10 +165,15 @@ application's welcome template. `202 QUEUED` with `messageId`.
 ### `POST /api/v1/messages/reminders` — a batch of reminders
 
 ```json
-{ "items": [
-  { "clientReference": "reminder-…", "phone": "…", "parameters": ["Ravi Kumar", "appointment with Dr. Rao at Sunrise Clinic", "Mon, 30 Nov 2026 at 10:30 AM"] }
+{ "purpose": "AppointmentReminder",
+  "items": [
+  { "clientReference": "reminder-…", "phone": "…", "parameters": ["Ravi Kumar", "Sunrise Clinic", "Dr. Priya Nair", "Mon, 30 Nov 2026", "10:30 AM", "0866 2412345"] }
 ] }
 ```
+
+`purpose` is `Reminder` (the default when left out — HMS's follow-up
+reminders) or `AppointmentReminder`; every item in the batch goes on that
+purpose's template. A caller with both kinds sends two batches.
 
 1–100 items, counted **once** against the per-minute limit. Each item is
 judged on its own and is idempotent on its `clientReference`, exactly like a
@@ -185,7 +190,8 @@ item, in order:
 ```
 
 `400 INVALID_REQUEST` for the whole batch only when it is empty, over 100,
-repeats a `clientReference`, or the application has no reminder template.
+repeats a `clientReference`, names another `purpose`, or the application has
+no template for that purpose.
 
 ### `POST /api/v1/messages/common` — a general message
 

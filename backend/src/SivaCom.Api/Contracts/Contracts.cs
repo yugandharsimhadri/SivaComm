@@ -24,7 +24,9 @@ public sealed record WelcomeRequest(string ClientReference, string Phone, IReadO
 
 public sealed record ReminderItem(string ClientReference, string Phone, IReadOnlyList<string> Parameters);
 
-public sealed record RemindersRequest(IReadOnlyList<ReminderItem> Items);
+/// <param name="Purpose">Reminder (the default) or AppointmentReminder: which of the application's
+/// templates every item in the batch goes on.</param>
+public sealed record RemindersRequest(IReadOnlyList<ReminderItem> Items, string? Purpose = null);
 
 public sealed record CommonRequest(string ClientReference, string Phone, IReadOnlyList<string> Parameters);
 

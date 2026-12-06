@@ -91,10 +91,11 @@
       "Templates": {
         "PasswordResetOtp": { "Name": "sivayaan_otp", "Language": "en" },
         "Welcome": { "Name": "hms_welcome", "Language": "en", "Parameters": 2 },
-        "Reminder": { "Name": "reminder", "Language": "en", "ParameterNames": [ "name", "msg1", "msg2" ] },
+        "Reminder": { "Name": "hms_followup_reminder", "Language": "en", "ParameterNames": [ "patient_name", "hospital_name", "followup_date", "phone_number" ] },
+        "AppointmentReminder": { "Name": "hms_appointment_reminder", "Language": "en", "ParameterNames": [ "patient_name", "hospital_name", "doctor_name", "appointment_date", "appointment_time", "phone_number" ] },
         "Common": { "Name": "common", "Language": "en", "Parameters": 2 },
-        "Bill": { "Name": "bill", "Language": "en", "ParameterNames": [ "name" ] },
-        "Prescription": { "Name": "prescription", "Language": "en", "ParameterNames": [ "name" ] }
+        "Bill": { "Name": "hms_bill_generated", "Language": "en", "ParameterNames": [ "patient_name", "bill_number", "bill_date", "hospital_name", "amount", "phone_number" ] },
+        "Prescription": { "Name": "hms_prescription_ready", "Language": "en", "ParameterNames": [ "patient_name", "hospital_name", "visit_date", "doctor_name", "phone_number" ] }
       }
     }
   ],

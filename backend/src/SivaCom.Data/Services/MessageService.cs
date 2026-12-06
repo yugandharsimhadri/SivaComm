@@ -44,9 +44,14 @@ public sealed class MessageService(
     /// clientReference exactly as a welcome is, so a batch retried after a
     /// lost response sends nothing twice.
     /// </summary>
+    /// <param name="purpose">Reminder or AppointmentReminder: the template every item goes on.</param>
     public async Task<(Outcome Outcome, string? Error, List<(string ClientReference, QueueMessageResult Result)> Items)> QueueRemindersAsync(
-        CallerContext caller, IReadOnlyList<(string ClientReference, string Phone, IReadOnlyList<string> Parameters)> items, CancellationToken ct)
+        CallerContext caller, IReadOnlyList<(string ClientReference, string Phone, IReadOnlyList<string> Parameters)> items, CancellationToken ct,
+        MessagePurpose purpose = MessagePurpose.Reminder)
     {
+        if (!MessagePurposes.IsReminder(purpose))
+            return (Outcome.InvalidRequest, "purpose must be Reminder or AppointmentReminder.", []);
+
         if (items.Count is 0 or > MaxBatch)
             return (Outcome.InvalidRequest, $"Send 1–{MaxBatch} reminders per request.", []);
 
@@ -55,13 +60,15 @@ public sealed class MessageService(
 
         await using (var db = await factory.CreateDbContextAsync(ct))
         {
-            if (!await db.ApplicationTemplates.AnyAsync(t => t.ApplicationId == caller.ApplicationId && t.Purpose == MessagePurpose.Reminder, ct))
-                return (Outcome.InvalidRequest, "No reminder template is configured for this application.", []);
+            if (!await db.ApplicationTemplates.AnyAsync(t => t.ApplicationId == caller.ApplicationId && t.Purpose == purpose, ct))
+                return (Outcome.InvalidRequest, purpose == MessagePurpose.Reminder
+                    ? "No reminder template is configured for this application."
+                    : "No appointment reminder template is configured for this application.", []);
         }
 
         var results = new List<(string, QueueMessageResult)>(items.Count);
         foreach (var i in items)
-            results.Add((i.ClientReference ?? "", await QueueAsync(caller, MessagePurpose.Reminder, i.ClientReference ?? "", i.Phone ?? "", i.Parameters ?? [], notify: false, ct)));
+            results.Add((i.ClientReference ?? "", await QueueAsync(caller, purpose, i.ClientReference ?? "", i.Phone ?? "", i.Parameters ?? [], notify: false, ct)));
 
         if (results.Any(r => r.Item2.Outcome == Outcome.Queued)) outbox.Notify();
         return (Outcome.Queued, null, results);
